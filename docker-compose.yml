@@ -1,0 +1,84 @@
+name: design-pathway
+
+services:
+  backend:
+    image: design-pathway-back-fastapi:latest
+    build:
+      context: ./backend
+    container_name: design-pathway-backend
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./backend:/app
+      - ./backend/users:/users
+      - ./backend/data:/data
+    environment:
+      PICRUST2_MAX_THREADS: ${PICRUST2_MAX_THREADS:-4}
+      PICRUST2_CHUNK_SIZE: ${PICRUST2_CHUNK_SIZE:-500}
+      PICRUST2_TIMEOUT_SECONDS: ${PICRUST2_TIMEOUT_SECONDS:-86400}
+      DB_PATH: /data/app.db
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+    networks:
+      default:
+        aliases:
+          - design-pathway-backend
+    command: uvicorn fastapi_app:app --host 0.0.0.0 --port 8000
+
+  frontend:
+    image: design-pathway-front-streamlit:latest
+    build:
+      context: ./frontend
+    container_name: design-pathway-frontend
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./frontend:/app
+      - ./backend/users:/users
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+      ACCOUNT_API_URL: http://design-pathway-backend:8000/api/account
+      IS_DEMO_MODE: "False"
+      PYTHONFAULTHANDLER: "1"
+      FASTAPI_HEATMAP: http://design-pathway-backend:8000/api/heatmap
+      FASTAPI_VOLCANO: http://design-pathway-backend:8000/api/volcano
+      FASTAPI_ENHANCED: http://design-pathway-backend:8000/api/volcano/enhanced
+      FASTAPI_PCA: http://design-pathway-backend:8000/api/pca
+      FASTAPI_DEG: http://design-pathway-backend:8000/api/deg
+      FASTAPI_GENE_EXPRESSION: http://design-pathway-backend:8000/api/gene-expression/point
+      FASTAPI_VENN: http://design-pathway-backend:8000/api/venn
+      FASTAPI_ENRICHPLOT: http://design-pathway-backend:8000/api/enrichplot
+      FASTAPI_MULTI_PATHWAY_HEATMAP: http://design-pathway-backend:8000/api/multi_pathway_heatmap/
+      FASTAPI_CNETPLOT: http://design-pathway-backend:8000/api/cnetplot
+      FASTAPI_EMAPPLOT: http://design-pathway-backend:8000/api/emapplot
+      FASTAPI_GSEGO: http://design-pathway-backend:8000/api/gsego
+      FASTAPI_GSEAPLOT: http://design-pathway-backend:8000/api/gseaplot
+      FASTAPI_RIDGEPLOT: http://design-pathway-backend:8000/api/ridgeplot
+      FASTAPI_PATHWAY_GENE: http://design-pathway-backend:8000/api/pathway_gene
+      FASTAPI_DEG_miRNA: http://design-pathway-backend:8000/api/deg-miRNA
+      FASTAPI_TARGETANALYSIS_miRNA: http://design-pathway-backend:8000/api/targetanalysis-miRNA
+      FASTAPI_ENRICHPLOT_miRNA: http://design-pathway-backend:8000/api/enrichplot-miRNA
+      FASTAPI_CNETPLOT_miRNA: http://design-pathway-backend:8000/api/cnetplot-miRNA
+      FASTAPI_EMAPPLOT_miRNA: http://design-pathway-backend:8000/api/emapplot-miRNA
+      FASTAPI_NETWORK_miRNA: http://design-pathway-backend:8000/api/network-miRNA
+      FASTAPI_MICROBIOME_FILE_UPLOAD: http://design-pathway-backend:8000/api/microbiome-file-upload/
+      FASTAPI_MICROBIOME_FUNCTIONAL: http://design-pathway-backend:8000/api/microbiome-functional/
+      FASTAPI_MICROBIOME_QC: http://design-pathway-backend:8000/api/microbiome-qc/
+      FASTAPI_MICROBIOME_FILTERING: http://design-pathway-backend:8000/api/microbiome-filtering/
+      FASTAPI_MICROBIOME_NORMALIZATION: http://design-pathway-backend:8000/api/microbiome-normalization/
+      FASTAPI_MICROBIOME_ALPHA_DIVERSITY: http://design-pathway-backend:8000/api/microbiome-alpha-diversity/
+      FASTAPI_MICROBIOME_BETA_DIVERSITY: http://design-pathway-backend:8000/api/microbiome-beta-diversity/
+
+  nginx:
+    image: nginx:latest
+    container_name: frontend-nginx
+    profiles: ["prod"]
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./frontend/infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - frontend
+

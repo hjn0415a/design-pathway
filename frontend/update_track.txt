@@ -1,0 +1,19 @@
+Designpathway 1.2 (2026.03.04)
+- TMM, FPKM 등 normalization 된 데이터도 분석 가능하게 업데이트.
+
+Designpathway 1.3(2026.03.13)
+-이끼 데이터(Ppatens) database추가하였음, GO까지 되고 GSEA아직 안됨.
+-backend에 R tidyverse패키지 설치부탁드려요
+-Enrichplot에 Readable False, True조건 추가(enrichplot geneID에 SYMBOL나오게)
+-Pathway Heatmap다시 복원
+
+Designpathway 1.4
+(2026.04.17)
+-Id conversion, file upload 데이터프레임 전체 보이게 함
+-Pathway heatmap symbol없는 것 rowname으로 나오게 개선
+
+(2026.04.23) 4b7b5c0
+
+backend
+-limma_trend.R -> 안정성 개선(이전에는 6개 샘플에는 제대로 작동이 되었는데 이제는 모든 샘플에서 제대로 작동되게 변경하였음) -> 안내를 꼭 드려야함
+-run_deg.R -> Comboname에서 지수표현법(pE-4)로 표현되는 것을 정확하기 0.0005로 표현되게 바꿔서 문제 해결

@@ -1,0 +1,186 @@
+from pathlib import Path
+
+import pandas as pd
+import requests
+import streamlit as st
+
+from src.common.common import page_setup
+
+
+page_setup()
+
+st.markdown("## Expression Filtering")
+st.caption(
+    "통계 분석 전에 저발현 유전자를 제거합니다. 원본 파일은 유지되고 필터링된 CSV가 새로 생성됩니다."
+)
+
+FASTAPI_EXPRESSION_FILTER = "http://design-pathway-backend:8000/api/expression-filter/"
+csv_dir = Path(st.session_state.workspace_analysis, "csv-files")
+csv_files = sorted(
+    file.name for file in csv_dir.glob("*.csv")
+    if not file.name.startswith("filtered_")
+)
+
+configure_tab, run_tab, result_tab, download_tab = st.tabs(
+    ["Configure", "Run", "Result", "Download"]
+)
+
+with configure_tab:
+    st.markdown("### Configure Expression Filter")
+
+    if not csv_files:
+        st.info("먼저 File Upload 페이지에서 CSV 파일을 업로드해주세요.")
+    else:
+        selected_csv_name = st.selectbox(
+            "분석할 CSV 파일",
+            csv_files,
+            index=None,
+            placeholder="Select a file...",
+        )
+
+        if selected_csv_name:
+            selected_csv_path = csv_dir / selected_csv_name
+            try:
+                raw_df = pd.read_csv(selected_csv_path, header=None)
+                if raw_df.shape[0] < 3 or raw_df.shape[1] < 2:
+                    st.error(
+                        "샘플명 행, 그룹 행, 유전자 데이터 행이 포함된 CSV가 필요합니다."
+                    )
+                else:
+                    group_values = raw_df.iloc[1, 1:]
+                    valid_samples = group_values.notna() & group_values.astype(str).str.strip().ne("")
+                    sample_count = int(valid_samples.sum())
+                    gene_count = len(raw_df) - 2
+
+                    st.markdown("#### Input Summary")
+                    metric_columns = st.columns(2)
+                    metric_columns[0].metric("Samples", sample_count)
+                    metric_columns[1].metric("Genes", gene_count)
+
+                    preview_df = raw_df.iloc[1:].copy()
+                    preview_df.columns = raw_df.iloc[0]
+                    st.dataframe(preview_df.head(10), use_container_width=True)
+
+                    min_expression = st.number_input(
+                        "Minimum expression value",
+                        value=10.0,
+                        step=1.0,
+                        help="각 유전자의 샘플 값이 이 값 이상이면 발현된 샘플로 계산합니다.",
+                    )
+                    min_samples = st.number_input(
+                        "Minimum number of samples",
+                        min_value=1,
+                        max_value=max(sample_count, 1),
+                        value=min(3, max(sample_count, 1)),
+                        step=1,
+                        help="최소 발현값 조건을 만족해야 하는 샘플 수입니다.",
+                    )
+
+                    if st.button("💾 Save Configuration", use_container_width=True):
+                        st.session_state["mirna_expression_filter_config"] = {
+                            "file_path": str(selected_csv_path),
+                            "file_name": selected_csv_name,
+                            "min_expression": float(min_expression),
+                            "min_samples": int(min_samples),
+                        }
+                        st.session_state.pop("mirna_expression_filter_result", None)
+                        st.success("설정이 저장되었습니다. Run 탭에서 필터링을 실행해주세요.")
+            except Exception as exc:
+                st.error(f"CSV 파일을 읽는 중 오류가 발생했습니다: {exc}")
+
+with run_tab:
+    st.markdown("### Run Expression Filtering")
+    config = st.session_state.get("mirna_expression_filter_config")
+
+    if not config:
+        st.info("Configure 탭에서 필터 조건을 먼저 저장해주세요.")
+    else:
+        st.info(
+            f"File: {config['file_name']}  \n"
+            f"Condition: expression ≥ {config['min_expression']:g} in at least "
+            f"{config['min_samples']} sample(s)"
+        )
+
+        if st.button("🚀 Start Filtering", use_container_width=True):
+            with st.spinner("발현 데이터 필터링 중..."):
+                try:
+                    response = requests.post(
+                        FASTAPI_EXPRESSION_FILTER,
+                        data={
+                            "selected_csv_path": config["file_path"],
+                            "min_samples": str(config["min_samples"]),
+                            "min_count": str(config["min_expression"]),
+                        },
+                        timeout=300,
+                    )
+                    if response.status_code == 200:
+                        output_filename = f"filtered_{config['file_name']}"
+                        output_path = csv_dir / output_filename
+                        output_path.write_bytes(response.content)
+
+                        result = {
+                            "source_filename": config["file_name"],
+                            "output_filename": output_filename,
+                            "sample_count": int(response.headers["X-Sample-Count"]),
+                            "source_gene_count": int(response.headers["X-Source-Gene-Count"]),
+                            "filtered_gene_count": int(response.headers["X-Filtered-Gene-Count"]),
+                            "removed_gene_count": int(response.headers["X-Removed-Gene-Count"]),
+                            "min_expression": config["min_expression"],
+                            "min_samples": config["min_samples"],
+                        }
+                        st.session_state["mirna_expression_filter_result"] = result
+                        st.success(
+                            f"필터링이 완료되었습니다: {result['filtered_gene_count']:,}개 유전자 유지"
+                        )
+                    else:
+                        try:
+                            detail = response.json().get("detail", response.text)
+                        except ValueError:
+                            detail = response.text
+                        st.error(f"서버 오류: {detail}")
+                except requests.exceptions.RequestException as exc:
+                    st.error(f"백엔드 연결 오류: {exc}")
+
+with result_tab:
+    st.markdown("### Filtering Result")
+    result = st.session_state.get("mirna_expression_filter_result")
+
+    if not result:
+        st.info("Run 탭에서 필터링을 먼저 실행해주세요.")
+    else:
+        metric_columns = st.columns(3)
+        metric_columns[0].metric("Input genes", f"{result['source_gene_count']:,}")
+        metric_columns[1].metric("Retained genes", f"{result['filtered_gene_count']:,}")
+        metric_columns[2].metric("Removed genes", f"{result['removed_gene_count']:,}")
+
+        output_path = csv_dir / result["output_filename"]
+        if output_path.exists():
+            filtered_df = pd.read_csv(output_path, header=None)
+            preview_df = filtered_df.iloc[1:].copy()
+            preview_df.columns = filtered_df.iloc[0]
+            st.markdown(f"#### {result['output_filename']}")
+            st.dataframe(preview_df, use_container_width=True)
+            st.info(
+                "Statistical Analysis 페이지에서 이 파일을 선택하면 동일한 유전자 집합으로 분석할 수 있습니다."
+            )
+        else:
+            st.warning("필터링 결과 파일을 찾을 수 없습니다. 필터링을 다시 실행해주세요.")
+
+with download_tab:
+    st.markdown("### Download Filtered Data")
+    result = st.session_state.get("mirna_expression_filter_result")
+
+    if not result:
+        st.info("Run 탭에서 필터링을 먼저 실행해주세요.")
+    else:
+        output_path = csv_dir / result["output_filename"]
+        if output_path.exists():
+            st.download_button(
+                label=f"📥 Download {result['output_filename']}",
+                data=output_path.read_bytes(),
+                file_name=result["output_filename"],
+                mime="text/csv",
+                use_container_width=True,
+            )
+        else:
+            st.warning("필터링 결과 파일을 찾을 수 없습니다.")

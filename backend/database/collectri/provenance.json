@@ -1,0 +1,99 @@
+{
+  "license_filter": "commercial",
+  "organism": "human",
+  "archive_url": "https://archive.omnipathdb.org/legacy-webservice-20260624T211750Z/omnipath_webservice_interactions.tsv.xz",
+  "license_metadata_url": "https://omnipathdb.org/resources",
+  "archive_date": "2026-06-24",
+  "filter": "Only signed collectri evidence via CollecTRI with purpose=commercial; ambiguous signs excluded",
+  "interactions": 59628,
+  "licenses": {
+    "CytReg_CollecTRI": {
+      "name": "CC BY 4.0",
+      "full_name": "Creative Commons Attribution 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "DoRothEA-A_CollecTRI": {
+      "name": "Informal",
+      "full_name": "Informal license",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://www.gnu.org/licenses/license-list.en.html#informal"
+    },
+    "ExTRI_CollecTRI": {
+      "name": "CC BY 4.0",
+      "full_name": "Creative Commons Attribution 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "GOA_CollecTRI": {
+      "name": "CC BY 4.0",
+      "full_name": "Creative Commons Attribution 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "HTRI_CollecTRI": {
+      "name": "LGPLv3",
+      "full_name": "GNU Lesser General Public License version 3",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://www.gnu.org/licenses/lgpl-3.0.en.html"
+    },
+    "IntAct_CollecTRI": {
+      "name": "CC BY 4.0",
+      "full_name": "Creative Commons Attribution 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "NTNU.Curated_CollecTRI": {
+      "name": "CC BY 4.0",
+      "full_name": "Creative Commons Attribution 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "Pavlidis2021_CollecTRI": {
+      "name": "CC BY 4.0",
+      "full_name": "Creative Commons Attribution 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "SIGNOR_CollecTRI": {
+      "name": "CC BY 4.0",
+      "full_name": "Creative Commons Attribution 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "TFactS_CollecTRI": {
+      "name": "CC BY 4.0",
+      "full_name": "Creative Commons Attribution 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "free",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "TRRUST_CollecTRI": {
+      "name": "CC BY-SA 4.0",
+      "full_name": "Creative Commons Attribution-ShareAlike 4.0 International",
+      "purpose": "commercial",
+      "attrib": "attrib",
+      "sharing": "alike",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    }
+  }
+}

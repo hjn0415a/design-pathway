@@ -1,0 +1,32 @@
+MTD	submitter_name	jaekwan kim
+MTD	submitter_email	jkvision1101@fullseeomics.com
+MTD	submitter_affiliation	Fullseeomics
+MTD	submitter_pride_login	jkvision1101@fullseeomics.com
+MTD	lab_head_name	fdsfsdf fsafdsf
+MTD	lab_head_email	dsfsfsdf@full.com
+MTD	lab_head_affiliation	sdfadsfasdfsadfdasf
+MTD	project_title	afasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasf
+MTD	project_description	afasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasf
+MTD	keywords	afasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasf
+MTD	sample_processing_protocol	afasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasf
+MTD	data_processing_protocol	afasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasfafasdfasdfdfsadfdsafadfadsfasdfdsafadsfdsasf
+MTD	experiment_type	[PRIDE, PRIDE:0000428, Bottom-up proteomics, ]
+MTD	experiment_type	[PRIDE, PRIDE:0000427, Top-down proteomics, ]
+MTD	submission_type	PARTIAL
+MTD	species	[NEWT, 10090, Mus musculus (Mouse), ]
+MTD	tissue	[BTO, BTO:0000089, blood, ]
+MTD	cell_type	[CL, CL:0000415, diploid cell, ]
+MTD	disease	[DOID, DOID:4492, avian influenza, ]
+MTD	software	[MS, MS:1003429, FragPipe, ]
+MTD	instrument	[MS, MS:1000449, LTQ Orbitrap, ]
+MTD	modification	[MOD, MOD:00674, amidated residue, ]
+
+FMH	file_id	file_type	file_path	file_mapping
+FME	0	RAW	/Users/jaekwan/Desktop/03COVID.raw
+FME	1	SEARCH	/Users/jaekwan/designpathway/design-pathway-front/data/limma_test.csv
+FME	2	OTHER	/Users/jaekwan/Downloads/px-submission-tool-2.11.7/checksum.txt
+
+
+COM	Version:2.11.7
+COM	Dataset License:CC0
+COM	Operating System:Mac OS X 26.6.2 (x86_64)

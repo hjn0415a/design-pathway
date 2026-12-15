@@ -1,0 +1,3 @@
+label,path
+mRNA | wald_case_control | FC2_p0.01,/Users/jaekwan/designpathway/design-pathway/backend/users/6b06a434-bd6e-11f1-9251-cedc7002a1c3/mrna/csv-files/output/wald_case_control/deg/FC2_p0.01/filtered_gene_list.csv
+miRNA targets | wald_case_control | FC2_p0.05 | validated_only,/Users/jaekwan/designpathway/design-pathway/backend/users/6b06a434-bd6e-11f1-9251-cedc7002a1c3/microrna/csv-files/output/wald_case_control/deg-miRNA/FC2_p0.05/target/miRNA_target_validated_only.csv

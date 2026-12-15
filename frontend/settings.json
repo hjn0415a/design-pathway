@@ -1,0 +1,21 @@
+{
+    "app-name": "DesignPathway Template",
+    "github-user": "OpenMS",
+    "version": "1.0.0",
+    "repository-name": "streamlit-template",
+    "analytics": {
+        "google-analytics": {
+            "enabled": false,
+            "tag": ""
+        },
+        "piwik-pro": {
+            "enabled": false,
+            "tag": "57690c44-d635-43b0-ab43-f8bd3064ca06"
+        }
+    },
+    "online_deployment": true,
+    "enable_workspaces": true,
+    "test": false,
+    "workspaces_dir": "..",
+    "IS_DEMO_MODE": false
+}

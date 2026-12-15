@@ -1,0 +1,11 @@
+# PICRUSt2 2.6.2 runtime dependencies; the API uses the default EPA-ng workflow.
+biom-format>=2.1.10
+h5py>=2.10.0
+joblib>=1.0.1
+numpy>=1.19.5
+pandas>=1.1.5,<3
+scipy>=1.2.1
+ete3==3.1.3
+dendropy==5.0.1
+jinja2>=2.11.3
+typeguard==4.4.2

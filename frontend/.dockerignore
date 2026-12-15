@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+users/
+data/
+.venv*/
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+*.zip
+.DS_Store
+**/.DS_Store

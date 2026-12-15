@@ -1,0 +1,28 @@
+--- a/pipeline.py
++++ b/pipeline.py
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env python
+ 
+-from os import path
++from os import path, environ
+ import sys
+ from picrust2.default import (default_ref_dir_bac, default_ref_dir_arc, default_tables_bac,
+                               default_tables_arc, default_pathway_map)
+@@ -193,7 +193,7 @@
+                       "--processes", str(processes),
+                       "--intermediate", place_seqs_intermediate_ref1,
+                       "--min_align", str(min_align),
+-                      "--chunk_size", str(5000),
++                      "--chunk_size", str(int(environ.get("PICRUST2_CHUNK_SIZE", "500"))),
+                       "--placement_tool", placement_tool]
+                       
+     place_seqs_cmd_ref2 = ["place_seqs.py",
+@@ -203,7 +203,7 @@
+                       "--processes", str(processes),
+                       "--intermediate", place_seqs_intermediate_ref2,
+                       "--min_align", str(min_align),
+-                      "--chunk_size", str(5000),
++                      "--chunk_size", str(int(environ.get("PICRUST2_CHUNK_SIZE", "500"))),
+                       "--placement_tool", placement_tool]
+                       
+ 

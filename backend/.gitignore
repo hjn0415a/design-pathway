@@ -1,0 +1,8 @@
+__pycache__/
+users/
+data/
+.env
+database/miRDB_v6.0_prediction_result/
+
+# Local TF notebook environment
+.venv-tf/

@@ -1,0 +1,14 @@
+Source: NCBI RefSeq NZ_CP006819.1, GenBank LOCUS date 25-APR-2026
+URL: https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NZ_CP006819.1&rettype=gbwithparts&retmode=text
+Expression input: 2018 Table S1, log2CPM_AllConditions (1711 genes).
+Mapping: exact match of expression gene ID to old_locus_tag on CDS features; retain current locus_tag and protein_id. No sequence-based transfers performed.
+1553/1711 expression IDs matched current CDS features; 1063/1711 have GO qualifiers; 862 distinct GO IDs.
+All extracted GO annotations have evidence IEA (electronic inference). GO terms were taken directly from qualifiers; ancestor propagation was not added.
+158 expression IDs unmatched to current CDS features are retained as unmapped; they are not assumed to lack biological function.
+TERM2GENE columns are GO_ID then gene_id. Enrichment should use the genes tested in the relevant comparison as the background, intersected with available annotation.
+
+App database: Streptococcus thermophilus ASCC1275 (Sthermophilus_ASCC1275.rds).
+Ontology: GO_information.csv and GO_obsolete.csv, release 2026-07-26.
+Normalization: only replaced_by targets present in GO_information; consider not applied; duplicate gene-GO pairs removed.
+Output: 2823 gene-GO pairs; 1063 genes; 853 GO terms. Replaced 1 pair; unmatched 10 pairs (8 GO IDs).
+Input SHA256: 03aa6dca54464decb9a54801d8d2a2586452193f15db8b726d5e726a0b1a3e1a

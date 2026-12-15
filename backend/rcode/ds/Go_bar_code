@@ -1,0 +1,94 @@
+workspace <- "C:/Users/dspark/design-pathway/backend/users/cc5a163e-4f38-11f1-ad64-0242ac120003"
+method <- "wald_case_control"
+combo_vec <- "FC2_p0.05"
+show_n <- 10
+width <- 10
+height <- 12
+
+# ds option
+color_BP <- "#C66B6B"
+color_CC <- "#6FAF8F"
+color_MF <- "#6B8EC6"
+label_format <- 40
+base_size <- 12
+
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(dplyr)
+  library(stringr)
+  library(tidytext)
+  library(svglite)
+})
+
+result_root <- file.path(workspace, "csv-files", "output", method, "deg")
+combo_dir <- file.path(result_root, combo_vec)
+out_dir <- file.path(combo_dir, "go_barplot")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+go_df <- bind_rows(lapply(c("BP", "CC", "MF"), function(ont) {
+  
+  file_prefix <- paste(method, combo_vec, "GO", ont, sep = "_")
+  rds_path <- file.path(combo_dir, ont, paste0(file_prefix, "_enrichResult.rds"))
+  
+  if (!file.exists(rds_path)) return(NULL)
+  
+  ego <- readRDS(rds_path)
+  if (is.null(ego@result) || nrow(ego@result) == 0) return(NULL)
+  
+  as.data.frame(ego@result) %>%
+    mutate(Ontology = ont)
+}))
+
+if (nrow(go_df) == 0) {
+  stop("GO enrichment 결과가 없습니다.")
+}
+
+plot_df <- go_df %>%
+  mutate(
+    p.adjust = as.numeric(p.adjust),
+    p.adjust = pmax(p.adjust, .Machine$double.xmin),
+    logP = -log10(p.adjust)
+  ) %>%
+  group_by(Ontology) %>%
+  arrange(p.adjust, .by_group = TRUE) %>%
+  slice_head(n = show_n) %>%
+  ungroup() %>%
+  mutate(
+    Description = str_wrap(Description, width = label_format),
+    Description2 = reorder_within(Description, logP, Ontology)
+  )
+
+p <- ggplot(plot_df, aes(x = logP, y = Description2, fill = Ontology)) +
+  geom_col(width = 0.8) +
+  facet_grid(Ontology ~ ., scales = "free_y", space = "free_y") +
+  scale_y_reordered() +
+  scale_fill_manual(values = c(
+    BP = color_BP,
+    CC = color_CC,
+    MF = color_MF
+  )) +
+  labs(
+    title = paste0("GO Enrichment Barplot - ", method, " | ", combo_vec),
+    x = "-log10(adjusted p-value)",
+    y = NULL
+  ) +
+  theme_bw(base_size = base_size) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    strip.text = element_text(face = "bold"),
+    legend.position = "none"
+  )
+
+output_file <- file.path(
+  out_dir,
+  paste0(method, "_", combo_vec, "_GO_barplot.svg")
+)
+
+ggsave(
+  filename = output_file,
+  plot = p,
+  width = width,
+  height = height,
+  units = "in",
+  device = svglite::svglite
+)

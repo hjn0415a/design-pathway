@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+requests
+python-jose
+pandas
+networkx
+plotly
+
+decoupler==2.2.0
+
+scipy
