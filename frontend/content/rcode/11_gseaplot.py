@@ -97,9 +97,6 @@ with total_tab:
         result_dir = gseaplot_dir / "gseaplot_total"
         result_dir.mkdir(parents=True, exist_ok=True)
         saved_total = load_parameters(result_dir / "parameters.json")
-        if saved_total:
-            saved_total["workspace"] = str(workspace)
-            st.session_state["total_params"] = saved_total
 
         topN = st.number_input("Top N terms to plot", value=int(saved_total.get("topN", 10)), step=1, min_value=1, key=f"total_top_n_{selected_method}", help="시각화할 상위 N개의 용어(Term)를 설정합니다.")
         width = st.number_input("Plot width", value=float(saved_total.get("width", 12.0)), step=0.5, help="생성될 그래프의 너비를 설정합니다.", key=f"total_plot_width_{selected_method}")
@@ -147,7 +144,9 @@ with total_tab:
     # ----------------- RUN -----------------
     with run_tab:
         if st.button("🚀 Run GSEA Total Plot"):
-            params = st.session_state.get("total_params", {})
+            # Use the values currently selected in the Configure tab.  Reading
+            # total_params here can reuse a previous run's parameters.json.
+            params = total_payload
             with st.spinner("Running GSEA total plot via FastAPI..."):
                 try:
                     response = requests.post(FASTAPI_TOTAL_URL, json=params, stream=True)
@@ -246,15 +245,13 @@ with term_tab:
         if not result_dir.exists():
             result_dir.mkdir(parents=True, exist_ok=True)
         saved_term = load_parameters(result_dir / "parameters.json")
-        if saved_term:
-            saved_term["workspace"] = str(workspace)
-            st.session_state["term_params"] = saved_term
         ontologies = ["BP", "CC", "MF"]
         ont = st.selectbox("Select ontology", ontologies, index=ontologies.index(saved_term["ont"]) if saved_term.get("ont") in ontologies else 0, key=f"term_select_ontology_{selected_method}")
         csv_files = {"BP": f"{selected_method}_gse_BP.csv", "CC": f"{selected_method}_gse_CC.csv", "MF": f"{selected_method}_gse_MF.csv"}
         csv_path = gseaplot_dir / csv_files[ont]
         width = st.number_input("Plot width", value=float(saved_term.get("width", 14.0)), step=0.5, help="생성될 그래프의 너비를 설정합니다.", key=f"term_plot_width_{selected_method}")
         height = st.number_input("Plot height", value=float(saved_term.get("height", 10.0)), step=0.5, help="생성될 그래프의 높이를 설정합니다.", key=f"term_plot_height_{selected_method}")
+        term_payload = None
         if csv_path.exists():
             df = pd.read_csv(csv_path)
             if not df.empty:
@@ -312,7 +309,12 @@ with term_tab:
     # ----------------- RUN -----------------
     with run_tab:
         if st.button("🚀 Run GSEA Term Plot"):
-            params = st.session_state.get("term_params", {})
+            if term_payload is None:
+                st.warning("Select a GSEA result file and pathway ID before running the term plot.")
+                st.stop()
+            # Use the values currently selected in the Configure tab.  Reading
+            # term_params here can reuse a previous run's parameters.json.
+            params = term_payload
             with st.spinner("Running GSEA term plot via FastAPI..."):
                 try:
                     response = requests.post(FASTAPI_TERM_URL, json=params, stream=True)
