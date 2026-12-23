@@ -38,6 +38,7 @@ def save_results(content, output_dir):
 
 
 def render_multi_pathway_heatmap():
+    st.title("Multi Pathway Heatmap")
     workspace = Path(st.session_state.workspace_analysis)
     configure, run, result, download = st.tabs([
         "⚙️ Configure", "🚀 Run", "📊 Result", "⬇️ Download"
@@ -49,19 +50,11 @@ def render_multi_pathway_heatmap():
         return st.selectbox(label, options, key=key)
 
     with configure:
-        info_path = workspace / "csv-files" / "output" / "analysis_info.csv"
-        if not info_path.exists():
-            st.info("Statistical Analysis를 먼저 실행해주세요.")
+        # 분석 방법은 Pathway enrichment 상단에서 공통으로 선택됩니다.
+        method = st.session_state.get("pathway_enrichment_method")
+        if not method:
+            st.warning("분석 방법을 찾을 수 없습니다. DESeq2 분석을 먼저 실행해주세요.")
             return
-        try:
-            methods = pd.read_csv(info_path)["analysis_type"].dropna().unique().tolist()
-        except (ValueError, KeyError, OSError) as exc:
-            st.error(f"분석 목록을 읽을 수 없습니다: {exc}")
-            return
-        if not methods:
-            st.info("사용 가능한 분석 결과가 없습니다.")
-            return
-        method = choose("Analysis Method", methods, "multi_method")
         combo_file = workspace / "csv-files" / "output" / method / "deg" / "combo_names.csv"
         if not combo_file.exists():
             st.info("선택한 분석의 DEG filtering을 먼저 실행해주세요.")
@@ -170,15 +163,3 @@ def render_multi_pathway_heatmap():
             st.info("히트맵 생성 후 SVG와 유전자·Z-score 표를 내려받을 수 있습니다.")
 
 
-#if __name__ == "__main__":
-  #  from src.common.common import page_setup
-
-   # page_setup()
-   # st.title("Multi Pathway Heatmap")
-   # render_multi_pathway_heatmap()
-
-from src.common.common import page_setup
-
-page_setup()
-st.title("Multi Pathway Heatmap")
-render_multi_pathway_heatmap()

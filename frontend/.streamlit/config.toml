@@ -1,29 +1,69 @@
 [browser]
 gatherUsageStats = false
 
+[client]
+# Hides the "Deploy" button; the menu keeps only settings, print and about.
+toolbarMode = "minimal"
+
 [global]
 developmentMode = false
 
 [server]
+# Serves ./static at app/static/: the self-hosted fonts of the theme below.
+enableStaticServing = true
 maxUploadSize =  200 #MB
 port = 8501 # should be same as configured in deployment repo
 fileWatcherType = "poll"
 
 [theme]
-# The preset Streamlit theme that your custom theme inherits from. One of "light" or "dark".
-# base =
+# "Studio Blue": body text in Raleway, data/code in JetBrains Mono, colors and
+# rounded-corner layout echoing the OpenDDA (OpenMS/quantms-web) look. Headings
+# use Montserrat Alternates, added as a plain CSS font-face in theme.css since
+# this Streamlit version has no dedicated "headingFont" theme option.
+base = "light"
+primaryColor = "#1436b8"
+backgroundColor = "#eef1fd"
+secondaryBackgroundColor = "#f3f5fe"
+textColor = "#231f20"
+linkColor = "#1436b8"
+borderColor = "#d3dbf7"
+font = "Raleway"
+codeFont = "JetBrains Mono"
+baseFontSize = 14
+baseRadius = "12px"
+showWidgetBorder = true
 
-# Primary accent color for interactive elements.
-primaryColor = "#29379b"
+[[theme.fontFaces]]
+family = "Raleway"
+url = "app/static/fonts/raleway-latin-400-normal.woff2"
+weight = 400
 
-# Background color for the main content area.
-# backgroundColor =
+[[theme.fontFaces]]
+family = "Raleway"
+url = "app/static/fonts/raleway-latin-500-normal.woff2"
+weight = 500
 
-# Background color used for the sidebar and most interactive widgets.
-# secondaryBackgroundColor =
+[[theme.fontFaces]]
+family = "Raleway"
+url = "app/static/fonts/raleway-latin-600-normal.woff2"
+weight = 600
 
-# Color used for almost all text.
-# textColor =
+[[theme.fontFaces]]
+family = "Raleway"
+url = "app/static/fonts/raleway-latin-700-normal.woff2"
+weight = 700
 
-# Font family for all text in the app, except code blocks. One of "sans serif", "serif", or "monospace".
-# font =
+[[theme.fontFaces]]
+family = "JetBrains Mono"
+url = "app/static/fonts/jetbrains-mono-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "JetBrains Mono"
+url = "app/static/fonts/jetbrains-mono-latin-500-normal.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "JetBrains Mono"
+url = "app/static/fonts/jetbrains-mono-latin-600-normal.woff2"
+weight = 600

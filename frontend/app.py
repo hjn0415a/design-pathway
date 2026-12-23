@@ -158,22 +158,14 @@ def analysis_selector():
 
 
 if __name__ == '__main__':
-    upload_page_path = Path("content", "rcode", "1_file_upload_demo.py" if IS_DEMO else "1_file_upload.py")
     mirna_upload_page_path = Path("content", "rcode", "microRNA", "1_file_upload.py")
     microbiome_upload_page_path = Path("content", "rcode", "microbiome", "1_file_upload.py")
     pages = {
         "FullseePathway": [
-            #st.Page(Path("content", "rcode", "0_quickstart.py"), title="User Guide", icon="📃"),
-            st.Page(upload_page_path, title="file upload", icon="📁"),
-            st.Page(Path("content", "rcode", "2_1_IDConversion.py"), title="ID Conversion", icon="🔄"),
-            st.Page(Path("content", "rcode", "2_Filtering.py"), title="Expression Filtering", icon="🧹"),
-            st.Page(Path("content", "rcode", "2_Statistical_analysis.py"), title="Statistical analysis", icon="📉"),
+            st.Page(Path("content", "rcode", "0_preprocessing.py"), title="공통 전처리", icon="🧹"),
         ],
         "Basic analysis": [
-            #st.Page(Path("content", "rcode", "2_2_gene_expression.py"), title="Gene Expression", icon="📊"),
-            st.Page(Path("content", "rcode", "3_heatmap.py"), title="Heatmap", icon="🌡️"),
-            st.Page(Path("content", "rcode", "4_volcano.py"), title="Volcano", icon="🌋"),
-            st.Page(Path("content", "rcode", "5_pca.py"), title="Principal Component Analysis", icon="📉"),
+            st.Page(Path("content", "rcode", "3_basic_analysis.py"), title="Basic analysis", icon="📊"),
         ],
         "microRNA preprocessing": [
             st.Page(mirna_upload_page_path, title="file upload", icon="📁"),
@@ -185,25 +177,14 @@ if __name__ == '__main__':
             st.Page(Path("content", "rcode", "microRNA", "4_volcano.py"), title="Volcano", icon="🌋"),
             st.Page(Path("content", "rcode", "microRNA", "5_pca.py"), title="Principal Component Analysis", icon="📉"),
         ],
-        "DEG": [
-            st.Page(Path("content", "rcode", "6_deg.py"), title="Diffrentially Expressed Genes", icon="📃"),
-            st.Page(Path("content", "rcode", "6_1_venn.py"), title="DEG Venn Diagram", icon="🔵"),
-        ],
         "Pathway enrichment": [
-            st.Page(Path("content", "rcode", "7_enrichplot.py"), title="Enrichment Analysis", icon="🧬"),
-            st.Page(Path("content", "rcode", "7_2_go_dotplot.py"), title="Enrichment Dotplot", icon="📊"),
-            st.Page(Path("content", "rcode", "7_1_pathway_heatmap.py"), title="Pathway Heatmap", icon="🌡️"),
-            st.Page(Path("content", "rcode", "7_4_multi_pathway_heatmap.py"), title="Multi Pathway Heatmap(beta)", icon="🌡️"),
-            st.Page(Path("content", "rcode", "8_cnetplot.py"), title="Gene–Pathway Network Visualization", icon="🕸️"),
-            st.Page(Path("content", "rcode", "9_emapplot.py"), title="Pathway Similarity Map", icon="📊"),
+            st.Page(Path("content", "rcode", "7_pathway_enrichment.py"), title="Pathway enrichment", icon="🧬"),
         ],
         "GSEA GO": [
-            st.Page(Path("content", "rcode", "10_gsego.py"), title="Gene Set Enrichment Analaysis (GSEA)", icon="📊"),
-            st.Page(Path("content", "rcode", "11_gseaplot.py"), title="GSEA plot", icon="📈"),
-            st.Page(Path("content", "rcode", "12_ridgeplot.py"), title="Ridgeplot", icon="🕸️"),
+            st.Page(Path("content", "rcode", "10_gsea_go_group.py"), title="GSEA GO", icon="📊"),
         ],
         "Advanced": [
-            st.Page(Path("content", "rcode", "13_transcription_factor.py"), title="Transcription Factor", icon="🧬"),
+            st.Page(Path("content", "rcode", "13_transcription_factor.py"), title="Advanced", icon="🧬"),
         ],
         "miRNA": [
             st.Page(Path("content", "rcode", "microRNA", "13_deg_miRNA.py"), title="DEG_miRNA", icon="📊"),
@@ -246,25 +227,24 @@ if __name__ == '__main__':
     if mode in ANALYSIS_MODES:
         icon, label, _ = ANALYSIS_MODES[mode]
         analysis_navigation = {f"{icon} {label}": [selector]}
-        if mode in ("mrna", "mirna", "microbiome"):
+        if mode == "mrna":
+            # One flat "DesignPathway" group, like OpenDDA's single "DDA
+            # analysis" group: each entry is one page, with its own tabs
+            # inside for the sub-analyses that used to be separate pages.
+            analysis_navigation["DesignPathway"] = (
+                pages["FullseePathway"]
+                + pages["Basic analysis"]
+                + pages["Pathway enrichment"]
+                + pages["GSEA GO"]
+                + pages["Advanced"]
+            )
+        elif mode in ("mirna", "microbiome"):
             if mode == "microbiome":
                 analysis_navigation["공통 전처리"] = pages["microbiome"]
-            elif mode == "mirna":
-                analysis_navigation["공통 전처리"] = pages["microRNA preprocessing"]
             else:
-                analysis_navigation["공통 전처리"] = [
-                    page for page in pages["FullseePathway"]
-                    if mode == "mrna" or page.title != "ID Conversion"
-                ]
+                analysis_navigation["공통 전처리"] = pages["microRNA preprocessing"]
             if mode != "microbiome":
-                analysis_navigation["Basic analysis"] = (
-                    pages["microRNA basic analysis"]
-                    if mode == "mirna"
-                    else pages["Basic analysis"]
-                )
-        if mode == "mrna":
-            for section in ("DEG", "Pathway enrichment", "GSEA GO", "Advanced"):
-                analysis_navigation[section] = pages[section]
+                analysis_navigation["Basic analysis"] = pages["microRNA basic analysis"]
         if mode == "mirna":
             analysis_navigation["miRNA"] = pages["miRNA"]
         if mode == "integrated":

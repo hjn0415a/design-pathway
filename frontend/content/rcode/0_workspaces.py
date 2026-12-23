@@ -16,6 +16,7 @@ from src.common.account import (
     workspace_limit,
     workspace_path,
 )
+from src.common.common import apply_theme_css
 
 st.set_page_config(
     page_title="DesignPathway | 내 워크스페이스",
@@ -23,6 +24,7 @@ st.set_page_config(
     layout="wide",
 )
 st.logo("assets/logo.png")
+apply_theme_css()
 
 account = st.session_state.account
 if account.get("role") == "tester":

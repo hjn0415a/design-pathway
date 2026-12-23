@@ -116,6 +116,37 @@ def save_params(params: dict[str, Any]) -> None:
     return params
 
 
+THEME_CSS = Path(__file__).with_name("theme.css")
+THEME_STYLE_ID = "designpathway-theme-css"
+
+
+def apply_theme_css() -> None:
+    """Add the layout part of the app theme (src/common/theme.css) to the page.
+
+    Runs inside a components.v1.html iframe (st.html in this Streamlit version
+    strips <script> tags) and reaches into the parent document to add a
+    <style> tag to its head, which outlives the page: when the user opens
+    another page in the menu, Streamlit removes the old page's elements before
+    the new page has drawn its own, and without the copy in the head the page
+    would show Streamlit's own look for that moment.
+    """
+    try:
+        css = THEME_CSS.read_text(encoding="utf-8")
+    except OSError:
+        return
+    # "</" would end the script element early.
+    css_js = json.dumps(css).replace("</", "<\\/")
+    style_id = json.dumps(THEME_STYLE_ID)
+    html(
+        f"<script>(function(){{"
+        f"var d=window.parent.document,s=d.getElementById({style_id});"
+        f"if(!s){{s=d.createElement('style');s.id={style_id};d.head.appendChild(s);}}"
+        f"s.textContent={css_js};}})();</script>",
+        width=0,
+        height=0,
+    )
+
+
 def page_setup(page: str = "", *, workspace_only: bool = False) -> dict[str, Any]:
     """
     Set up the Streamlit page configuration and determine the workspace for the current session.
@@ -158,6 +189,7 @@ def page_setup(page: str = "", *, workspace_only: bool = False) -> dict[str, Any
         )
 
         st.logo("assets/logo.png")
+        apply_theme_css()
 
         # Create google analytics if consent was given
         if (

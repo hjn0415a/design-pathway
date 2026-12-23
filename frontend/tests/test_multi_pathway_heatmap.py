@@ -2,6 +2,7 @@ import io
 import json
 import importlib.util
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,10 +17,18 @@ spec = importlib.util.spec_from_file_location("multi_page", PAGE)
 multi = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(multi)
 
-
-@pytest.fixture(autouse=True)
-def page_setup_stub(monkeypatch):
-    monkeypatch.setitem(sys.modules, "src.common.common", SimpleNamespace(page_setup=lambda: None))
+# The page now only defines render_multi_pathway_heatmap() (the "Pathway
+# enrichment" container page calls it from a tab); AppTest needs a runnable
+# script, so this stand-in loads the page the same way and calls it.
+RUNNER_PAGE = Path(tempfile.mkdtemp()) / "run_multi_pathway_heatmap.py"
+RUNNER_PAGE.write_text(
+    "import importlib.util\n"
+    f"spec = importlib.util.spec_from_file_location('multi_page_runtime', {str(PAGE)!r})\n"
+    "mod = importlib.util.module_from_spec(spec)\n"
+    "spec.loader.exec_module(mod)\n"
+    "mod.render_multi_pathway_heatmap()\n",
+    encoding="utf-8",
+)
 
 
 def fixture_workspace(tmp_path, database="GO"):
@@ -43,8 +52,8 @@ def fixture_workspace(tmp_path, database="GO"):
 
 
 def app(payload, select=True):
-    test = AppTest.from_file(str(PAGE), default_timeout=20)
-    test.session_state["workspace"] = payload["workspace"]
+    test = AppTest.from_file(str(RUNNER_PAGE), default_timeout=20)
+    test.session_state["workspace_analysis"] = payload["workspace"]
     test.session_state["multi_database"] = payload["database"]
     test.run()
     if select:
@@ -81,8 +90,8 @@ def test_csv_selection_generate_download(tmp_path, monkeypatch, database):
     monkeypatch.setattr(multi.requests, "post", fake_post)
     test = app(payload)
     assert not test.exception
-    assert not test.button[0].disabled
-    test.button[0].click()
+    assert not test.button[1].disabled
+    test.button[1].click()
     run_with_selection(test)
     assert not test.exception
     assert calls == [payload]
@@ -94,7 +103,7 @@ def test_csv_selection_generate_download(tmp_path, monkeypatch, database):
 def test_no_selection_disabled(tmp_path):
     test = app(fixture_workspace(tmp_path), select=False)
     assert not test.exception
-    assert test.button[0].disabled
+    assert test.button[1].disabled
 
 
 def test_standalone_multi_page(tmp_path):
@@ -102,7 +111,7 @@ def test_standalone_multi_page(tmp_path):
     assert not test.exception
     assert test.title[0].value == "Multi Pathway Heatmap"
     assert not test.radio
-    assert test.button[0].disabled
+    assert test.button[1].disabled
     assert list(test.dataframe[0].value["ID"]) == ["GO:1", "GO:2"]
 
 

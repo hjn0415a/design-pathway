@@ -17,7 +17,7 @@ pyparsing==3.2.3
     # via matplotlib
 requests==2.32.3
     # via streamlit
-streamlit==1.43.0
+streamlit==1.47.0
     # via
     #   src (pyproject.toml)
     #   streamlit-js-eval

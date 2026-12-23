@@ -1,0 +1,72 @@
+/*
+ * OpenDDA-style "Studio Blue" theme: the layout part of the theme in
+ * .streamlit/config.toml. page_setup() adds this file to every page. The
+ * dark variants follow the operating system's color scheme like the theme
+ * does. Adapted from OpenMS/quantms-web's src/common/theme.css.
+ */
+:root { --designpathway-gradient: linear-gradient(90deg, #6699e0, #29379b 50%, #1436b8); }
+
+/* Heading font: this Streamlit version has no "headingFont" theme option,
+   so headings get Montserrat Alternates (self-hosted, see static/fonts/)
+   via plain CSS instead. */
+@font-face { font-family: "Montserrat Alternates"; src: url("app/static/fonts/montserrat-alternates-latin-600-normal.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Montserrat Alternates"; src: url("app/static/fonts/montserrat-alternates-latin-700-normal.woff2") format("woff2"); font-weight: 700; }
+[data-testid="stMain"] h1, [data-testid="stMain"] h2, [data-testid="stMain"] h3 {
+  font-family: "Montserrat Alternates", sans-serif; font-weight: 700;
+}
+
+/* The page as one rounded white sheet on the tinted canvas */
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stDecoration"] { display: none; }
+[data-testid="stMain"] { padding: 12px 12px 12px 0; }
+[data-testid="stMainBlockContainer"] {
+  background: #ffffff; border-radius: 22px; margin-top: 12px; padding: 2.2rem 2.6rem !important;
+  /* Full height, so the sheet does not shrink while the next page draws. Streamlit
+     makes it a flex item, which an explicit min-height lets shrink to the window:
+     flex-shrink keeps it as tall as the page, however long. */
+  min-height: calc(100vh - 48px); flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(35, 31, 32, .05), 0 8px 30px -12px rgba(35, 31, 32, .16);
+}
+@media (prefers-color-scheme: dark) {
+  [data-testid="stMainBlockContainer"] { background: #231f20; box-shadow: 0 0 0 1px #3a3335; }
+}
+@media (max-width: 640px) {
+  [data-testid="stMain"] { padding: 0; }
+  [data-testid="stMainBlockContainer"] { border-radius: 0; margin-top: 0; padding: 1.5rem 1rem !important; min-height: 0; }
+}
+
+/* Navigation: section names in the heading face, the current page as a blue pill */
+[data-testid="stNavSectionHeader"] {
+  font-family: "Montserrat Alternates", sans-serif; font-size: .9rem; font-weight: 700;
+  text-transform: none; letter-spacing: 0; opacity: .9; padding-top: 1rem;
+}
+[data-testid="stSidebarNavLink"] { border-radius: 999px; padding-left: .8rem; }
+[data-testid="stSidebarNavLink"][aria-current="page"] { background: #1436b8; }
+[data-testid="stSidebarNavLink"][aria-current="page"] span { color: #ffffff !important; }
+@media (prefers-color-scheme: dark) {
+  [data-testid="stSidebarNavLink"][aria-current="page"] { background: #0c2171; }
+}
+
+/* Page titles carry the brand gradient as an underline accent */
+[data-testid="stMain"] h1 { letter-spacing: -.02em; font-size: 2.5rem; line-height: 1.1; }
+[data-testid="stMain"] h1[id]::after {
+  content: ""; display: block; width: 6rem; height: 4px; border-radius: 4px;
+  background: var(--designpathway-gradient); margin-top: .55rem;
+}
+[data-testid="stMain"] [style*="text-align: center"] h1[id]::after { margin-left: auto; margin-right: auto; }
+
+/* Labels and numbers. Raleway's default numerals are oldstyle; data wants lining ones. */
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p { font-size: .84rem; font-weight: 600; }
+[data-testid="stMain"], [data-testid="stSidebar"] { font-variant-numeric: lining-nums tabular-nums; }
+
+/* Plotly charts sit on a soft panel */
+[data-testid="stMain"] [data-testid="stPlotlyChart"] { background: #f9faff; border-radius: 16px; box-shadow: 0 0 0 1px #e3e8fb; padding: 8px; box-sizing: border-box; }
+@media (prefers-color-scheme: dark) {
+  [data-testid="stMain"] [data-testid="stPlotlyChart"] { background: #2b2627; box-shadow: none; }
+}
+
+/* Expanders as soft rounded panels */
+[data-testid="stExpander"] details { border-radius: 16px; border: none; background: rgba(255, 255, 255, .6); }
+@media (prefers-color-scheme: dark) {
+  [data-testid="stExpander"] details { background: #2b2627 !important; }
+}
