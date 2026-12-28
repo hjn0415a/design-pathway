@@ -87,18 +87,16 @@ def infer_activity(dc, matrix, organism, min_targets):
     return results.sort_values(["padj", "TF"]), net, int(overlap.target.nunique())
 
 
-def infer_ora(dc, frame, deg_frame, organism, min_targets):
+def infer_ora(dc, background_frame, deg_frame, organism, min_targets):
     from scipy.stats import fisher_exact, false_discovery_control
 
-    required = {"SYMBOL", "padj", "log2FoldChange"}
-    if not required <= set(frame.columns) or "SYMBOL" not in deg_frame.columns:
-        raise ValueError("ORA requires SYMBOL, padj and log2FoldChange in the original result, and SYMBOL in DEG results.")
-    # Match the eligibility criteria in run_deg.R, before its FC/padj cutoffs.
-    valid = np.isfinite(pd.to_numeric(frame.padj, errors="coerce")) & np.isfinite(pd.to_numeric(frame.log2FoldChange, errors="coerce"))
-    background = set(frame.loc[valid, "SYMBOL"].dropna().astype(str).str.strip()) - {""}
+    if "SYMBOL" not in background_frame.columns or "SYMBOL" not in deg_frame.columns:
+        raise ValueError("ORA requires SYMBOL in the saved background and DEG results.")
+    # The saved file already defines eligibility; do not filter it by padj again.
+    background = set(background_frame.SYMBOL.dropna().astype(str).str.strip()) - {""}
     deg = set(deg_frame.SYMBOL.dropna().astype(str).str.strip()) - {""}
     if not deg or not deg <= background or len(deg) >= len(background):
-        raise ValueError("DEG must be a nonempty proper subset of the original eligible background genes.")
+        raise ValueError("DEG must be a nonempty proper subset of the saved background genes.")
     net = fetch_commercial_collectri(dc, organism)
     overlap = net[net.target.isin(background)].drop_duplicates(["source", "target"])
     counts = overlap.groupby("source").target.nunique()
@@ -118,7 +116,7 @@ def infer_ora(dc, frame, deg_frame, organism, min_targets):
     results = pd.DataFrame(rows)
     results["padj"] = false_discovery_control(results.pvalue.to_numpy(), method="bh")
     details = {"background_genes": len(background), "deg_genes": len(deg),
-               "background_rule": "Unique SYMBOL with finite padj and log2FoldChange before DEG thresholds",
+               "background_rule": "Unique nonempty SYMBOL from the saved DEG background file",
                "test": "one-sided Fisher exact (greater), BH across all eligible TFs; regulation signs ignored"}
     return results.sort_values(["padj", "TF"]), net[net.source.isin(eligible)].copy(), int(overlap.target.nunique()), details
 
@@ -141,15 +139,23 @@ def run_transcription_factor(
     input_path = (USERS_ROOT / workspaceid / "mrna" / "csv-files" / "output" / method / f"merged_results_{method}.csv").resolve()
     if not input_path.is_relative_to((USERS_ROOT / workspaceid).resolve()):
         raise HTTPException(400, "Analysis result must remain inside the workspace.")
-    if not input_path.is_file():
-        raise HTTPException(404, "Statistical analysis result not found in this workspace.")
     gene_column, statistic_column = "SYMBOL", "stat"
     try:
-        frame = pd.read_csv(input_path)
-        missing = ({gene_column, statistic_column} if tf_method == "ULM" else {gene_column, "padj", "log2FoldChange"}) - set(frame.columns)
-        if missing:
-            raise ValueError(f"Required columns missing: {', '.join(sorted(missing))}.")
+        registry_path = input_path.parent.parent / "analysis_info.csv"
+        if (input_path.parent / "venn_info.csv").is_file():
+            raise ValueError("Venn Comparison results are not supported for transcription factor analysis.")
+        if registry_path.is_file():
+            records = pd.read_csv(registry_path, dtype=str, keep_default_na=False).to_dict("records")
+            if any(record.get("record_type") == "venn" and method in
+                   (record.get("analysis_type"), record.get("deg_method")) for record in records):
+                raise ValueError("Venn Comparison results are not supported for transcription factor analysis.")
         if tf_method == "ULM":
+            if not input_path.is_file():
+                raise HTTPException(404, "Statistical analysis result not found in this workspace.")
+            frame = pd.read_csv(input_path)
+            missing = {gene_column, statistic_column} - set(frame.columns)
+            if missing:
+                raise ValueError(f"Required columns missing: {', '.join(sorted(missing))}.")
             matrix, removed = prepare_signature(frame, gene_column, statistic_column)
         else:
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", deg_filter):
@@ -158,6 +164,11 @@ def run_transcription_factor(
             if not deg_path.is_relative_to(input_path.parent) or not deg_path.is_file():
                 raise ValueError("Saved DEG result not found inside this analysis method.")
             deg_frame = pd.read_csv(deg_path)
+            pvalue_column = "pvalue" if re.search(r"_pvalue(?:_(?:up|down))?$", deg_filter) else "padj"
+            background_path = (input_path.parent / "deg" / f"background_{pvalue_column}.csv").resolve()
+            if not background_path.is_relative_to(input_path.parent) or not background_path.is_file():
+                raise ValueError(f"Saved background_{pvalue_column}.csv not found. Run DEG extraction to generate the background file.")
+            frame = pd.read_csv(background_path)
     except (ValueError, UnicodeError, pd.errors.ParserError) as exc:
         raise HTTPException(400, str(exc)) from exc
     try:
@@ -187,7 +198,9 @@ def run_transcription_factor(
                 "license_note": "Commercial-filtered interactions; retain original resource attribution and license terms."}
     metadata.update(ora_details)
     if tf_method == "ORA":
-        metadata.update(deg_filter=deg_filter, statistic_column=None)
+        metadata.update(deg_filter=deg_filter, statistic_column=None,
+                        background_file=background_path.relative_to(input_path.parent).as_posix(),
+                        pvalue_column=pvalue_column)
     provenance = SNAPSHOT_DIR / "provenance.json"
     if provenance.exists():
         metadata["network_provenance"] = json.loads(provenance.read_text())

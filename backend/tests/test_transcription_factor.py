@@ -148,18 +148,32 @@ def test_workspace_request_requires_symbol_and_stat(monkeypatch, tmp_path):
 
 
 
-def test_ora_uses_saved_deg_and_eligible_background(monkeypatch, tmp_path):
+@pytest.mark.parametrize("deg_filter,column", [
+    ("FC2_p0.05", "padj"),
+    ("FC2_p0.05_pvalue", "pvalue"),
+    ("FC2_p0.05_pvalue_up", "pvalue"),
+    ("FC2_p0.05_pvalue_down", "pvalue"),
+])
+def test_ora_uses_saved_deg_and_background(monkeypatch, tmp_path, deg_filter, column):
     from scipy.stats import fisher_exact
 
     monkeypatch.setattr(api, "USERS_ROOT", tmp_path / "users")
     monkeypatch.setattr(api, "SNAPSHOT_DIR", tmp_path / "snapshot")
     folder = api.USERS_ROOT / "example/mrna/csv-files/output/wald_case_control"
-    (folder / "deg/FC2_p0.05").mkdir(parents=True)
+    (folder / "deg" / deg_filter).mkdir(parents=True)
     frame = pd.DataFrame({"SYMBOL": list("ABCDEFGHIJ") + ["A", "EXCLUDED"],
                           "padj": [0.01] * 3 + [0.5] * 7 + [0.01, np.nan],
                           "log2FoldChange": [2] * 12})
     frame.to_csv(folder / "merged_results_wald_case_control.csv", index=False)
-    frame.iloc[[0, 1, 2, 10]].to_csv(folder / "deg/FC2_p0.05/filtered_gene_list.csv", index=False)
+    frame.iloc[[0, 1, 2, 10]].to_csv(folder / "deg" / deg_filter / "filtered_gene_list.csv", index=False)
+    # Saved membership is authoritative, even when the original differs.
+    background = frame.iloc[:11].copy()
+    background.loc[0, "padj"] = np.nan
+    background.to_csv(folder / "deg" / f"background_{column}.csv", index=False)
+    pd.DataFrame({"SYMBOL": ["WRONG"]}).to_csv(
+        folder / "deg" / f"background_{'pvalue' if column == 'padj' else 'padj'}.csv", index=False)
+    frame.loc[len(frame)] = ["ORIGINAL_ONLY", 0.5, 1]
+    frame.to_csv(folder / "merged_results_wald_case_control.csv", index=False)
     net = pd.DataFrame({"source": ["TF1"] * 3 + ["TF2"] * 3,
                         "target": list("ABCDEF"), "weight": [1, -1, 1, 1, 1, 1]})
     monkeypatch.setattr(api, "fetch_commercial_collectri", lambda dc, organism: net)
@@ -167,14 +181,16 @@ def test_ora_uses_saved_deg_and_eligible_background(monkeypatch, tmp_path):
     app.include_router(api.router)
     response = TestClient(app).post("/transcription-factor/", data={
         "workspaceid": "example", "method": "wald_case_control", "organism": "human",
-        "min_targets": 3, "tf_method": "ORA", "deg_filter": "FC2_p0.05",
+        "min_targets": 3, "tf_method": "ORA", "deg_filter": deg_filter,
     })
     assert response.status_code == 200, response.text
-    saved = folder / "transcription_factor/ora/FC2_p0.05"
+    saved = folder / "transcription_factor/ora" / deg_filter
     assert (saved / "transcription_factor_results.zip").read_bytes() == response.content
     result = pd.read_csv(saved / "tf_ora.csv").set_index("TF")
     meta = json.loads((saved / "metadata.json").read_text())
-    assert meta["background_genes"] == 10  # duplicates and ineligible rows excluded
+    assert meta["background_genes"] == 10  # unique symbols in the saved file
+    assert meta["background_file"] == f"deg/background_{column}.csv"
+    assert meta["pvalue_column"] == column
     assert meta["deg_genes"] == 3
     assert result.loc["TF1", "pvalue"] == pytest.approx(fisher_exact([[3, 0], [0, 7]], alternative="greater").pvalue)
     assert result.loc["TF1", "fold_enrichment"] == pytest.approx(10 / 3)
@@ -187,3 +203,70 @@ def test_ora_rejects_deg_outside_background(monkeypatch):
     frame = pd.DataFrame({"SYMBOL": list("ABC"), "padj": [0.1] * 3, "log2FoldChange": [1] * 3})
     with pytest.raises(ValueError, match="subset"):
         api.infer_ora(None, frame, pd.DataFrame({"SYMBOL": ["OUTSIDE"]}), "human", 3)
+
+
+@pytest.mark.parametrize("deg_filter,column", [
+    ("FC2_p0.05", "padj"), ("FC2_p0.05_pvalue", "pvalue"),
+])
+def test_ora_requires_saved_background(monkeypatch, tmp_path, deg_filter, column):
+    monkeypatch.setattr(api, "USERS_ROOT", tmp_path)
+    folder = tmp_path / "example/mrna/csv-files/output/wald_case_control"
+    deg_dir = folder / "deg" / deg_filter
+    deg_dir.mkdir(parents=True)
+    pd.DataFrame({"SYMBOL": ["A"]}).to_csv(deg_dir / "filtered_gene_list.csv", index=False)
+    pd.DataFrame({"SYMBOL": list("ABC"), "padj": [0.1] * 3,
+                  "log2FoldChange": [1] * 3}).to_csv(folder / "merged_results_wald_case_control.csv", index=False)
+    app = FastAPI()
+    app.include_router(api.router)
+    response = TestClient(app).post("/transcription-factor/", data={
+        "workspaceid": "example", "method": "wald_case_control",
+        "min_targets": 3, "tf_method": "ORA", "deg_filter": deg_filter,
+    })
+    assert response.status_code == 400
+    assert f"background_{column}.csv not found" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("tf_method", ["ULM", "ORA"])
+@pytest.mark.parametrize("marker", ["registry", "region_registry", "venn_info"])
+def test_rejects_venn_comparison(monkeypatch, tmp_path, tf_method, marker):
+    monkeypatch.setattr(api, "USERS_ROOT", tmp_path)
+    output_root = tmp_path / "example/mrna/csv-files/output"
+    folder = output_root / "comparison"
+    folder.mkdir(parents=True)
+    if marker == "venn_info":
+        (folder / "venn_info.csv").write_text("data_type\ndeg\n")
+    else:
+        field = "analysis_type" if marker == "registry" else "deg_method"
+        pd.DataFrame([{field: "comparison", "record_type": "venn"}]).to_csv(
+            output_root / "analysis_info.csv", index=False)
+    app = FastAPI()
+    app.include_router(api.router)
+    response = TestClient(app).post("/transcription-factor/", data={
+        "workspaceid": "example", "method": "comparison", "min_targets": 3,
+        "tf_method": tf_method, "deg_filter": "A_and_B",
+    })
+    assert response.status_code == 400
+    assert "Venn Comparison results are not supported" in response.json()["detail"]
+
+
+def test_tf_input_list_excludes_venn_results(tmp_path):
+    import ast
+
+    # Load the discovery function without executing Streamlit page rendering.
+    source = Path(__file__).resolve().parents[2] / "frontend/content/rcode/13_transcription_factor.py"
+    # Backend-only Docker mount: the source is supplied separately for this check.
+    if not source.is_file():
+        pytest.skip("Frontend source is not mounted in this runtime")
+    module = ast.parse(source.read_text())
+    function = next(node for node in module.body if isinstance(node, ast.FunctionDef) and node.name == "registered_inputs")
+    namespace = {"Path": Path, "pd": pd}
+    exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), namespace)
+    records = []
+    for method, record_type in [("wald", "statistical"), ("venn_result", "venn"), ("legacy_venn", "statistical")]:
+        folder = tmp_path / method
+        folder.mkdir()
+        (folder / f"merged_results_{method}.csv").write_text("SYMBOL,stat\nA,1\n")
+        records.append({"analysis_type": method, "record_type": record_type, "data_type": "deg"})
+    (tmp_path / "legacy_venn/venn_info.csv").write_text("data_type\ndeg\n")
+    pd.DataFrame(records).to_csv(tmp_path / "analysis_info.csv", index=False)
+    assert list(namespace["registered_inputs"](tmp_path)) == ["wald"]

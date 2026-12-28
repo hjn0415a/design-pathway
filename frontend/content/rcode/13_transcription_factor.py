@@ -12,7 +12,7 @@ from src.common.common import page_setup
 
 
 def registered_inputs(output_root):
-    """Discover statistical and comparison inputs only through analysis_info.csv."""
+    """Discover statistical inputs only through analysis_info.csv; exclude Venn results."""
     registry_path = output_root / "analysis_info.csv"
     if not registry_path.is_file():
         return {}
@@ -21,24 +21,25 @@ def registered_inputs(output_root):
         raise ValueError("analysis_info.csv에 analysis_type 열이 없습니다.")
     records = registry.to_dict("records")
     inputs = {}
+    venn_methods = {record.get("analysis_type") or record.get("deg_method")
+                    for record in records if record.get("record_type") == "venn"}
     root = output_root.resolve()
     for record in records:
         method = record["analysis_type"]
-        if not method or method.upper() == "LRT" or record.get("data_type") == "mirna":
+        if not method or method in venn_methods or method.upper() == "LRT" or record.get("data_type") == "mirna":
             continue
         directory = (root / method).resolve()
         if directory.parent != root:
             continue
-        comparison = record.get("record_type") == "venn"
-        if comparison and record.get("data_type") != "deg":
+        if (directory / "venn_info.csv").is_file():
             continue
         original = (directory / f"merged_results_{method}.csv").resolve()
-        if not comparison and (original.parent != directory or not original.is_file()):
+        if original.parent != directory or not original.is_file():
             continue
         regions = {}
         for child in records:
             if (child.get("deg_method") != method
-                    or child.get("record_type") != ("venn" if comparison else "deg_filter")
+                    or child.get("record_type") != "deg_filter"
                     or not child.get("deg_filter") or not child.get("deg_path")):
                 continue
             region = child["deg_filter"]
@@ -47,14 +48,14 @@ def registered_inputs(output_root):
             if path.is_relative_to(directory) and path == expected and path.is_file():
                 regions[region] = path
         inputs[method] = {"directory": directory, "original": original,
-                          "comparison": comparison, "regions": regions}
-    return dict(sorted(inputs.items(), key=lambda item: (item[1]["comparison"], item[0])))
+                          "regions": regions}
+    return dict(sorted(inputs.items()))
 
 
 page_setup()
 st.title("Transcription Factor")
 st.caption("TF ULM / ORA + CollecTRI · Commercial")
-st.info("ULM은 전체 유전자의 stat으로 TF 활성을 추론합니다. ORA는 저장된 DEG에 표적이 풍부한 TF를 찾습니다.")
+st.info("ULM은 전체 유전자의 stat으로 TF 활성을 추론합니다. ORA는 저장된 DEG에 표적이 풍부한 TF를 찾습니다. Venn Comparison 결과는 현재 지원하지 않습니다.")
 endpoint = os.getenv("FASTAPI_TRANSCRIPTION_FACTOR", "http://design-pathway-backend:8000/api/transcription-factor/")
 configure_tab, run_tab, result_tab, download_tab = st.tabs(["Configure", "Run", "Result", "Download"])
 with configure_tab:
@@ -66,31 +67,23 @@ with configure_tab:
     except (ValueError, OSError, UnicodeError) as exc:
         st.error(f"등록된 분석 결과를 읽을 수 없습니다: {exc}")
         st.stop()
-    inputs = {name: item for name, item in inputs.items()
-              if tf_method == "ORA" or not item["comparison"]}
     deg_filter = ""
     raw = None
     result_path = None
-    comparison = False
     if inputs:
         selected_method = st.selectbox(
             "분석 결과", list(inputs),
-            format_func=lambda name: f"Comparison · {name}" if inputs[name]["comparison"] else name,
             key=f"tf_selected_method_{workspace_scope}_{tf_method}",
         )
         selected = inputs[selected_method]
-        comparison = selected["comparison"]
         if tf_method == "ORA":
             regions = selected["regions"]
             if not regions:
-                if comparison:
-                    st.warning("이 Comparison은 등록되어 있지만 선택할 수 있는 Venn 영역 결과 파일이 없습니다. DEG Venn Diagram에서 결과를 확인하거나 다시 실행해 주세요.")
-                else:
-                    st.info("먼저 선택한 분석 결과에서 DEG 분석을 실행하세요.")
+                st.info("먼저 선택한 분석 결과에서 DEG 분석을 실행하세요.")
                 st.stop()
-            deg_filter = st.selectbox("Comparison 영역" if comparison else "DEG 결과", list(regions), key=f"tf_deg_filter_{workspace_scope}_{selected_method}")
+            deg_filter = st.selectbox("DEG 결과", list(regions), key=f"tf_deg_filter_{workspace_scope}_{selected_method}")
             result_path = selected["directory"] / "transcription_factor" / "ora" / deg_filter / "transcription_factor_results.zip"
-            input_path = regions[deg_filter] if comparison else selected["original"]
+            input_path = selected["original"]
         else:
             result_path = selected["directory"] / "transcription_factor" / "transcription_factor_results.zip"
             input_path = selected["original"]
@@ -100,7 +93,7 @@ with configure_tab:
             st.error(f"선택한 결과 파일을 읽을 수 없습니다: {exc}")
             st.stop()
     else:
-        st.info("등록된 분석 결과가 없습니다. Statistical analysis 또는 DEG Venn 분석을 먼저 실행하세요.")
+        st.info("사용 가능한 통계 분석 결과가 없습니다. Statistical analysis를 먼저 실행하세요.")
 
     if raw is not None:
         try:
@@ -111,23 +104,19 @@ with configure_tab:
         gene_column = "SYMBOL"
         statistic_column = "stat"
         required = ((gene_column, statistic_column) if tf_method == "ULM"
-                    else () if comparison else (gene_column, "padj", "log2FoldChange"))
+                    else (gene_column,))
         missing = [column for column in required if column not in frame.columns]
         if missing:
             st.error(f"선택한 분석 결과에 필수 열이 없습니다: {', '.join(missing)}.")
             st.stop()
         st.dataframe(frame.head(10), use_container_width=True)
-        if comparison:
-            st.info("선택한 Comparison 영역을 ORA 분석 대상으로 사용합니다. 배경 파일은 백엔드의 이 워크스페이스 안에 준비해 주세요.")
-            st.code(f"mrna/csv-files/output/{selected_method}/merged_results_{selected_method}.csv", language="text")
-            st.caption("배경 파일에는 SYMBOL, padj, log2FoldChange 열이 필요합니다. 유효한 전체 SYMBOL이 배경이 되며, 선택한 영역의 SYMBOL을 모두 포함하고 그보다 커야 합니다.")
         parameter_scope = f"{workspace_scope}_{tf_method}_{selected_method}_{deg_filter}"
         organism = st.selectbox("생물종", ["human", "mouse"], key=f"tf_organism_{parameter_scope}")
         minimum = st.number_input("TF당 최소 매칭 표적 수", min_value=3, max_value=100, value=5, key=f"tf_minimum_{parameter_scope}")
         if tf_method == "ULM":
             st.caption("중복 symbol은 stat 절댓값이 가장 큰 행을 사용합니다. 결측값과 무한값은 제외합니다.")
-        elif not comparison:
-            st.caption("저장된 DEG를 사용합니다. 배경은 원본에서 padj와 log2FoldChange가 유효한 고유 SYMBOL입니다. 최소 표적 수는 배경과의 매칭 기준입니다.")
+        else:
+            st.caption("저장된 DEG와 같은 기준의 background_padj.csv 또는 background_pvalue.csv를 사용합니다. 배경은 해당 파일의 고유 SYMBOL이며, 파일이 없으면 DEG 추출을 다시 실행해 주세요. 최소 표적 수는 배경과의 매칭 기준입니다.")
 
 with run_tab:
     if raw is None:
