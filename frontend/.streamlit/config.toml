@@ -29,7 +29,7 @@ linkColor = "#1436b8"
 borderColor = "#d3dbf7"
 font = "Raleway"
 codeFont = "JetBrains Mono"
-baseFontSize = 14
+baseFontSize = 16
 baseRadius = "12px"
 showWidgetBorder = true
 
