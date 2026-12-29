@@ -108,11 +108,10 @@ def render_go_dotplot(params):
             "plot_height": float(plot_height),
             "database": database,
         }
+        # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
         if st.button("💾 Save Configuration", key="save_go_dotplot_configuration", use_container_width=True):
             st.session_state["go_dotplot_params"] = go_dotplot_payload
             st.success("Configuration saved.")
-
-    plot_config = st.session_state.get("go_dotplot_params")
 
     with run_tab:
         current_dotplot_dir = (
@@ -122,48 +121,50 @@ def render_go_dotplot(params):
         if current_dotplot_dir:
             st.session_state["go_dotplot_output_dir"] = current_dotplot_dir
 
-        if not plot_config:
-            st.info("Configure dotplot parameters first.")
-        else:
-            method = plot_config["method"]
-            database = plot_config["database"]
-            deg_dir = workspace / "csv-files" / "output" / method / "deg"
-            targets = get_analysis_targets(database)
-            rds_files = []
-            for _, directory, prefix_suffix in targets:
-                for combo_dir in deg_dir.iterdir() if deg_dir.exists() else []:
-                    analysis_dir = combo_dir / directory
-                    if analysis_dir.exists():
-                        rds_files.extend(
-                            analysis_dir.glob(
-                                f"*_{prefix_suffix}_enrichResult.rds"
-                            )
+        saved_go_dotplot_params = st.session_state.get("go_dotplot_params")
+        deg_dir = workspace / "csv-files" / "output" / selected_method / "deg"
+        targets = get_analysis_targets(database)
+        rds_files = []
+        for _, directory, prefix_suffix in targets:
+            for combo_dir in deg_dir.iterdir() if deg_dir.exists() else []:
+                analysis_dir = combo_dir / directory
+                if analysis_dir.exists():
+                    rds_files.extend(
+                        analysis_dir.glob(
+                            f"*_{prefix_suffix}_enrichResult.rds"
                         )
+                    )
 
-            st.write(f"{database} analysis objects found: {len(rds_files)}")
+        st.write(f"{database} analysis objects found: {len(rds_files)}")
 
-            if not rds_files:
-                st.warning(
-                    f"No {database} analysis RDS files were found. "
-                    f"Run {database} Analysis first."
-                )
-            elif st.button(f"📈 Generate {database} Dotplots"):
-                with st.spinner(f"Generating dotplots from {database} analysis results..."):
-                    try:
-                        response = requests.post(
-                            FASTAPI_ENRICH_PLOT,
-                            json=plot_config,
-                            stream=False,
-                        )
+        is_stale = saved_go_dotplot_params != go_dotplot_payload
+        if not rds_files:
+            st.warning(
+                f"No {database} analysis RDS files were found. "
+                f"Run {database} Analysis first."
+            )
+        elif saved_go_dotplot_params is None:
+            st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+        elif is_stale:
+            st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
 
-                        if response.status_code != 200:
-                            st.error(f"Server error: {response.text}")
-                        else:
-                            extract_result_archive(response, deg_dir)
+        if st.button(f"📈 Generate {database} Dotplots", disabled=not rds_files or is_stale):
+            with st.spinner(f"Generating dotplots from {database} analysis results..."):
+                try:
+                    response = requests.post(
+                        FASTAPI_ENRICH_PLOT,
+                        json=saved_go_dotplot_params,
+                        stream=False,
+                    )
 
-                            st.success(f"{database} dotplots generated successfully.")
-                    except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as exc:
-                        st.error(f"Connection failed: {exc}")
+                    if response.status_code != 200:
+                        st.error(f"Server error: {response.text}")
+                    else:
+                        extract_result_archive(response, deg_dir)
+
+                        st.success(f"{database} dotplots generated successfully.")
+                except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as exc:
+                    st.error(f"Connection failed: {exc}")
 
     with result_tab:
         result_method = selected_method

@@ -125,23 +125,35 @@ def render_multi_pathway_heatmap():
             help="Enrichment 결과 geneID의 종류입니다. 예: ENTREZID, SYMBOL, TAIR",
         ).strip()
         payload = dict(context, pathway_ids=pathway_ids, pathway_geneid_type=gene_type)
+        # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
         if st.button("💾 Save Configuration", key="save_multi_pathway_heatmap_configuration", use_container_width=True):
             st.session_state["multi_pathway_heatmap_params"] = payload
             st.success("Configuration saved.")
 
     with run:
-        saved_payload = st.session_state.get("multi_pathway_heatmap_params", {})
+        saved_multi_pathway_heatmap_params = st.session_state.get("multi_pathway_heatmap_params")
+        is_stale = saved_multi_pathway_heatmap_params != payload
         st.write(f"{database} / {ontology} · {len(pathway_ids)} pathways")
-        if st.button("🚀 Generate Multi Heatmap", disabled=saved_payload != payload or len(pathway_ids) < 2 or not gene_type):
+        if len(pathway_ids) < 2 or not gene_type:
+            st.info("Pathway를 2개 이상 선택하고 GeneID Type을 입력해주세요.")
+        elif saved_multi_pathway_heatmap_params is None:
+            st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+        elif is_stale:
+            st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+
+        if st.button(
+            "🚀 Generate Multi Heatmap",
+            disabled=len(pathway_ids) < 2 or not gene_type or is_stale,
+        ):
             with st.spinner("Multi pathway heatmap을 생성하는 중입니다..."):
                 try:
                     url = os.getenv("FASTAPI_MULTI_PATHWAY_HEATMAP", "http://design-pathway-backend:8000/api/multi_pathway_heatmap/")
-                    response = requests.post(url, json=saved_payload, timeout=(10, 660))
+                    response = requests.post(url, json=saved_multi_pathway_heatmap_params, timeout=(10, 660))
                     if response.status_code != 200:
                         st.error(f"생성 실패: {response.text}")
                     else:
                         save_results(response.content, output_dir)
-                        (output_dir / "request.json").write_text(json.dumps(saved_payload, indent=2))
+                        (output_dir / "request.json").write_text(json.dumps(saved_multi_pathway_heatmap_params, indent=2))
                         st.success("Multi heatmap을 생성했습니다. Result 탭에서 확인하세요.")
                 except (requests.RequestException, OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
                     st.error(f"Multi heatmap 생성 또는 저장 실패: {exc}")
@@ -161,5 +173,3 @@ def render_multi_pathway_heatmap():
                                file_name=archive.name, mime="application/zip")
         else:
             st.info("히트맵 생성 후 SVG와 유전자·Z-score 표를 내려받을 수 있습니다.")
-
-

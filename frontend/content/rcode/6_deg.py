@@ -127,9 +127,15 @@ def render_deg(params):
             if current_deg_dir:
                 st.session_state["deg_output_dir"] = current_deg_dir
 
-            payload = st.session_state.get("deg_params", {})
+            saved_deg_params = st.session_state.get("deg_params")
             deg_dir = st.session_state.get("deg_output_dir")
-            if st.button("🚀 Run DEG Filtering", disabled=payload != deg_payload):
+            is_stale = saved_deg_params != deg_payload
+            if saved_deg_params is None:
+                st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+            elif is_stale:
+                st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+            payload = saved_deg_params
+            if st.button("🚀 Run DEG Filtering", disabled=is_stale):
                 with st.spinner("Running DEG filtering via FastAPI..."):
                     try:
                         response = requests.post(FASTAPI_DEG, data=payload, stream=False)

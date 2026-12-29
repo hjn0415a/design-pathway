@@ -210,8 +210,9 @@ def render_deg_venn(params):
             st.success("Configuration saved.")
 
     with venn_run:
-        config = st.session_state.get("venn_config", {})
-        selected_sets = config.get("sets", [])
+        config = st.session_state.get("venn_config")
+        is_stale = config != venn_payload
+        selected_sets = (config or {}).get("sets", [])
         if len(selected_sets) < 2:
             st.info("Configure 탭에서 DEG 결과를 2개 이상 선택해주세요.")
         else:
@@ -233,11 +234,13 @@ def render_deg_venn(params):
                     "The Venn analysis name is already used by a source or another "
                     "analysis. Enter a different name."
                 )
+            if is_stale:
+                st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
 
             if st.button(
                 "🚀 Run DEG Venn Diagram",
                 use_container_width=True,
-                disabled=name_conflict or not requested_name,
+                disabled=name_conflict or not requested_name or is_stale,
             ):
                 sources = []
                 for selected_set in selected_sets:

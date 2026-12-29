@@ -111,37 +111,35 @@ def render_enrichplot(params):
 
         # ----------------- Run -----------------
         with run_tab:
-            if "enrich_params" in st.session_state:
-                payload = st.session_state["enrich_params"].copy()
-                payload["method"] = st.session_state.get("pathway_enrichment_method")
-                selected_database = payload["database"]
-                if st.button(f"🚀 Run {selected_database} Analysis"):
+            saved_enrich_params = st.session_state.get("enrich_params")
+            is_stale = saved_enrich_params != enrich_payload
+            if saved_enrich_params is None:
+                st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+            elif is_stale:
+                st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+            if st.button(f"🚀 Run {database} Analysis", disabled=is_stale):
 
-                    with st.spinner(f"Running {selected_database} enrichment via FastAPI..."):
-                        try:
-                            response = requests.post(FASTAPI_ENRICH, json=payload, stream=False)
+                with st.spinner(f"Running {database} enrichment via FastAPI..."):
+                    try:
+                        response = requests.post(FASTAPI_ENRICH, json=saved_enrich_params, stream=False)
 
-                            if response.status_code == 200:
-                                run_method = payload["method"]
-                                deg_dir = workspace / "csv-files" / "output" / run_method / "deg"
-                                if deg_dir.exists():
-                                    shutil.rmtree(deg_dir)
-                                extract_result_archive(response, deg_dir)
+                        if response.status_code == 200:
+                            deg_dir = workspace / "csv-files" / "output" / selected_method / "deg"
+                            if deg_dir.exists():
+                                shutil.rmtree(deg_dir)
+                            extract_result_archive(response, deg_dir)
 
-                                st.success(f"📦 {selected_database} analysis results downloaded and unzipped successfully!")
+                            st.success(f"📦 {database} analysis results downloaded and unzipped successfully!")
 
-                            else:
-                                st.error(f"❌ Server error: {response.text}")
-                        except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as e:
-                            st.error(f"Connection failed: {e}")
-            else:
-                st.info("Please complete DEG filtering first before running enrichment.")
+                        else:
+                            st.error(f"❌ Server error: {response.text}")
+                    except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as e:
+                        st.error(f"Connection failed: {e}")
 
         # ----------------- Result -----------------
         with result_tab:
-            analysis_config = st.session_state.get("enrich_params", {})
-            result_method = st.session_state.get("pathway_enrichment_method") or analysis_config.get("method")
-            result_database = analysis_config.get("database", "GO")
+            result_method = selected_method
+            result_database = database
             deg_dir = workspace / "csv-files" / "output" / result_method / "deg"
             combo_csv = deg_dir / "combo_names.csv"
 
@@ -183,9 +181,8 @@ def render_enrichplot(params):
 
         # ----------------- Download -----------------
         with download_tab:
-            analysis_config = st.session_state.get("enrich_params", {})
-            download_method = st.session_state.get("pathway_enrichment_method") or analysis_config.get("method")
-            download_database = analysis_config.get("database", "GO")
+            download_method = selected_method
+            download_database = database
             deg_dir = workspace / "csv-files" / "output" / download_method / "deg"
             combo_csv = deg_dir / "combo_names.csv"
 

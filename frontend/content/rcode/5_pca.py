@@ -120,9 +120,7 @@ def render_pca():
             if current_pca_output:
                 st.session_state.output_svg_pca = current_pca_output
 
-            saved_payload = st.session_state.get("pca_params")
-            selected_method = st.session_state.get("basic_analysis_method") if saved_payload else None
-            payload = {**saved_payload, "method": selected_method} if saved_payload else {}
+            selected_method = st.session_state.get("basic_analysis_method")
 
             if selected_method:
                 display_text = "All groups" if selected_method == "LRT" else (f"Two groups: {selected_method.replace('wald_', '').replace('_', ' ')}" if selected_method.startswith("wald_") else selected_method)
@@ -130,16 +128,22 @@ def render_pca():
 
                 # FastAPI에서 저장하는 위치와 동일한 경로 설정
                 output_dir = Path(st.session_state.workspace_analysis) / "csv-files" / "output" / selected_method / "pca"
-                output_filename = f"pca_{selected_method}_top{int(payload['top_n_genes'])}.svg"
+                output_filename = f"pca_{selected_method}_top{int(pca_payload['top_n_genes'])}.svg"
                 output_svg_pca = output_dir / output_filename
 
                 # session_state에 저장
                 st.session_state.output_svg_pca = output_svg_pca
 
-                if st.button("🚀 Run PCA"):
+                saved_pca_params = st.session_state.get("pca_params")
+                is_stale = saved_pca_params != pca_payload
+                if saved_pca_params is None:
+                    st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+                elif is_stale:
+                    st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+                if st.button("🚀 Run PCA", disabled=is_stale):
                     with st.spinner("Running PCA analysis..."):
                         try:
-                            response = requests.post(FASTAPI_PCA, json=payload, timeout=300)
+                            response = requests.post(FASTAPI_PCA, json=saved_pca_params, timeout=300)
 
                             if response.status_code == 200:
                                 output_dir.mkdir(parents=True, exist_ok=True)

@@ -32,6 +32,8 @@ def render_statistical_analysis(params):
     # Create tabs for Configure, Run, Result, Download
     tab1, tab2, tab3, tab4 = st.tabs(["Configure", "Run", "Result", "Download"])
 
+    analysis_payload = None
+
     with tab1:
         st.markdown("### Configure Statistical Analysis Parameters")
         st.caption("ℹ️ 분석할 CSV 파일을 선택해주세요. 파일은 'File Upload' 탭에서 업로드할 수 있습니다.")
@@ -143,25 +145,26 @@ def render_statistical_analysis(params):
 
 
                 
+                    analysis_payload = {
+                        "do_analysis": do_analysis,
+                        "file_path": str(selected_csv_path),
+                        "file_name": selected_csv_name,
+                        "control_group": control_group,
+                        "data_type": data_type,
+                        "log_transform": log_transform,
+                        "method_prefix": method_prefix.strip(),
+                        "overwrite": overwrite,
+                        "independent_filtering": independent_filtering,
+                        "alpha": alpha,
+                        "batch_effect": batch_effect,
+                        "metadata_name": metadata_name,
+                        "metadata_bytes": metadata_bytes
+                    }
                     # 3. Save Configuration 버튼
                     if st.button("💾 Save Configuration", use_container_width=True,
                                  disabled=batch_effect and metadata_bytes is None):
                         # 세션 상태에 설정값 저장
-                        st.session_state[ANALYSIS_CONFIG_KEY] = {
-                            "do_analysis": do_analysis,
-                            "file_path": str(selected_csv_path),
-                            "file_name": selected_csv_name,
-                            "control_group": control_group,
-                            "data_type": data_type,
-                            "log_transform": log_transform,
-                            "method_prefix": method_prefix.strip(),
-                            "overwrite": overwrite,
-                            "independent_filtering": independent_filtering,
-                            "alpha": alpha,
-                            "batch_effect": batch_effect,
-                            "metadata_name": metadata_name,
-                            "metadata_bytes": metadata_bytes
-                        }
+                        st.session_state[ANALYSIS_CONFIG_KEY] = analysis_payload
                         st.success(f"✅ 설정이 저장되었습니다! 'Run' 탭으로 이동하여 분석을 시작하세요.")
                     
 
@@ -173,16 +176,19 @@ def render_statistical_analysis(params):
     with tab2:    
          st.markdown("### Run Statistical Analysis")
          st.session_state["statistical_analysis_output_dir"] = str(output_dir)
-         if ANALYSIS_CONFIG_KEY not in st.session_state:
-             st.warning("⚠️ Please configure the analysis in the 'Configure' tab first.")
+         config = st.session_state.get(ANALYSIS_CONFIG_KEY)
+         is_stale = config != analysis_payload
+         if config is None:
+             st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+         elif is_stale:
+             st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
          else:
-            config = st.session_state[ANALYSIS_CONFIG_KEY]
-            st.info(f"""Configuration loaded. 
+            st.info(f"""Configuration loaded.
                     File: {config['file_name']}
                     Analysis: {'Yes' if config['do_analysis'] else 'No'}
                     Control Group: {config['control_group']}
                     Prefix: {config.get('method_prefix') or '(none)'}""")
-              
+
             if config['do_analysis'] and config['data_type'] == "DESeq2 (Count Data)":
                 st.caption(
                     f"Independent filtering: {'On' if config.get('independent_filtering', True) else 'Off'} · "

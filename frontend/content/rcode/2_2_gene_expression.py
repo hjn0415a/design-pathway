@@ -119,13 +119,17 @@ with configure_tab:
         st.success("Configuration saved.")
 
 with run_tab:
-    params = st.session_state.get("gene_expression_params", {})
+    saved_gene_expression_params = st.session_state.get("gene_expression_params")
+    params = saved_gene_expression_params or {}
     if not params.get("method") or not params.get("gene_id"):
         st.info("Select an analysis method and gene in Configure.")
     else:
         st.write(f"Method: **{params['method']}**")
         st.write(f"Gene: **{params['gene_id']}**")
-        if st.button("🚀 Run Gene Expression Point Plot", use_container_width=True):
+        is_stale = saved_gene_expression_params != gene_expression_payload
+        if is_stale:
+            st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+        if st.button("🚀 Run Gene Expression Point Plot", use_container_width=True, disabled=is_stale):
             with st.spinner("Generating expression bar plot..."):
                 try:
                     response = requests.post(

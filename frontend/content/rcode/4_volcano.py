@@ -142,13 +142,17 @@ def render_volcano():
                 # session_state에 저장
                 st.session_state.output_svg_volcano = output_svg_volcano
 
-                if st.button("🚀 Run Volcano Plot"):
+                saved_volcano_params = st.session_state.get("volcano_params")
+                is_stale = saved_volcano_params != volcano_payload
+                if saved_volcano_params is None:
+                    st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+                elif is_stale:
+                    st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+                if st.button("🚀 Run Volcano Plot", disabled=is_stale):
                     with st.spinner("Running Volcano Plot analysis..."):
                         try:
-                            payload = st.session_state.get("volcano_params", {}).copy()
-                            payload["workspace"] = str(st.session_state.workspace_analysis)
-                            payload["method"] = selected_method
-                        
+                            payload = saved_volcano_params
+
                             response = requests.post(FASTAPI_VOLCANO, json=payload, timeout=300)
 
                             if response.status_code == 200:

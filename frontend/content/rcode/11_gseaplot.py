@@ -41,7 +41,7 @@ def render_gseaplot(params):
 
     # ----------------- Workspace 체크 -----------------
     if "workspace" not in st.session_state:
-        st.error("❌ Workspace not found. Please configure workspace before running GSEA Plot.")
+        st.error("❌ Workspace를 찾을 수 없습니다. GSEA Plot을 실행하기 전에 workspace를 먼저 설정해주세요.")
         st.stop()
 
     # ----------------- Main Tabs -----------------
@@ -70,10 +70,10 @@ def render_gseaplot(params):
             gseaplot_dir = workspace / "csv-files" / "output" / selected_method/"gsego"
             result_dir = gseaplot_dir / "gseaplot_total"
             result_dir.mkdir(parents=True, exist_ok=True)
+            # 저장된 값은 위젯 기본값을 채우는 용도로만 사용합니다.
+            # (st.session_state에 그대로 덮어쓰면, 다음 rerun마다 현재 세션의
+            # 입력값을 저장된 파일 내용으로 되돌려버리는 문제가 생깁니다.)
             saved_total = load_parameters(result_dir / "parameters.json")
-            if saved_total:
-                saved_total["workspace"] = str(workspace)
-                st.session_state["total_params"] = saved_total
 
             topN = st.number_input("Top N terms to plot", value=int(saved_total.get("topN", 10)), step=1, min_value=1, key=f"total_top_n_{selected_method}", help="시각화할 상위 N개의 용어(Term)를 설정합니다.")
             width = st.number_input("Plot width", value=float(saved_total.get("width", 12.0)), step=0.5, help="생성될 그래프의 너비를 설정합니다.", key=f"total_plot_width_{selected_method}")
@@ -113,16 +113,21 @@ def render_gseaplot(params):
                     "ES_geom": ES_geom_total
                 })
 
-            # 최종 세션 상태에 데이터 바인딩
+            # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
             if st.button("💾 Save Configuration", key="save_gsea_total_configuration", use_container_width=True):
                 st.session_state["total_params"] = total_payload
                 st.success("Configuration saved.")
 
         # ----------------- RUN -----------------
         with run_tab:
-            if st.button("🚀 Run GSEA Total Plot"):
-                params = st.session_state.get("total_params", {}).copy()
-                params["method"] = st.session_state.get("gsea_go_method")
+            saved_total_params = st.session_state.get("total_params")
+            is_stale = saved_total_params != total_payload
+            if saved_total_params is None:
+                st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+            elif is_stale:
+                st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+            if st.button("🚀 Run GSEA Total Plot", disabled=is_stale):
+                params = saved_total_params
                 with st.spinner("Running GSEA total plot via FastAPI..."):
                     try:
                         response = requests.post(FASTAPI_TOTAL_URL, json=params, stream=True)
@@ -198,10 +203,11 @@ def render_gseaplot(params):
             result_dir = gseaplot_dir / "gseaplot_term"
             if not result_dir.exists():
                 result_dir.mkdir(parents=True, exist_ok=True)
+            # 저장된 값은 위젯 기본값을 채우는 용도로만 사용합니다.
+            # (st.session_state에 그대로 덮어쓰면, 다음 rerun마다 현재 세션의
+            # 입력값을 저장된 파일 내용으로 되돌려버리는 문제가 생깁니다.)
             saved_term = load_parameters(result_dir / "parameters.json")
-            if saved_term:
-                saved_term["workspace"] = str(workspace)
-                st.session_state["term_params"] = saved_term
+            term_payload = None
             ontologies = ["BP", "CC", "MF"]
             ont = st.selectbox("Select ontology", ontologies, index=ontologies.index(saved_term["ont"]) if saved_term.get("ont") in ontologies else 0, key=f"term_select_ontology_{selected_method}")
             csv_files = {"BP": f"{selected_method}_gse_BP.csv", "CC": f"{selected_method}_gse_CC.csv", "MF": f"{selected_method}_gse_MF.csv"}
@@ -253,7 +259,7 @@ def render_gseaplot(params):
                             "ES_geom": ES_geom
                         })
 
-                    # 최종 세션 상태에 데이터 바인딩
+                    # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
                     if st.button("💾 Save Configuration", key="save_gsea_term_configuration", use_container_width=True):
                         st.session_state["term_params"] = term_payload
                         st.success("Configuration saved.")
@@ -264,21 +270,29 @@ def render_gseaplot(params):
 
         # ----------------- RUN -----------------
         with run_tab:
-            if st.button("🚀 Run GSEA Term Plot"):
-                params = st.session_state.get("term_params", {}).copy()
-                params["method"] = st.session_state.get("gsea_go_method")
-                with st.spinner("Running GSEA term plot via FastAPI..."):
-                    try:
-                        response = requests.post(FASTAPI_TERM_URL, json=params, stream=True)
+            saved_term_params = st.session_state.get("term_params")
+            if not term_payload:
+                st.info("GSEA Term Plot을 실행하기 전에 Configure 탭을 먼저 완료해주세요.")
+            else:
+                is_stale = saved_term_params != term_payload
+                if saved_term_params is None:
+                    st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+                elif is_stale:
+                    st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+                if st.button("🚀 Run GSEA Term Plot", disabled=is_stale):
+                    params = saved_term_params
+                    with st.spinner("Running GSEA term plot via FastAPI..."):
+                        try:
+                            response = requests.post(FASTAPI_TERM_URL, json=params, stream=True)
 
-                        if response.status_code == 200:
-                            extract_result_archive(response, result_dir, "*.svg")
+                            if response.status_code == 200:
+                                extract_result_archive(response, result_dir, "*.svg")
 
-                            st.success("📦 Unzipped GSEA term results successfully!")
-                        else:
-                            st.error(f"❌ Server error: {response.text}")
-                    except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as e:
-                        st.error(f"Connection failed: {e}")
+                                st.success("📦 Unzipped GSEA term results successfully!")
+                            else:
+                                st.error(f"❌ Server error: {response.text}")
+                        except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as e:
+                            st.error(f"Connection failed: {e}")
 
         # ----------------- RESULT -----------------
         with result_tab:

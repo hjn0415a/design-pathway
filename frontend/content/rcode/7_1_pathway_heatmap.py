@@ -171,7 +171,7 @@ def render_pathway_heatmap(params):
                 "fontsize_col": int(fontsize_col)
             })
 
-        # 세션 상태에 최종 딕셔너리 일괄 저장
+        # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
         if st.button("💾 Save Configuration", key="save_pathway_heatmap_configuration", use_container_width=True):
             st.session_state["pathway_heatmap_params"] = heatmap_payload
             st.success("Configuration saved.")
@@ -186,38 +186,43 @@ def render_pathway_heatmap(params):
         if current_heatmap_dir:
             st.session_state["pathway_heatmap_output_dir"] = current_heatmap_dir
 
-        if "pathway_heatmap_params" in st.session_state:
-            if st.button("🚀 Generate Heatmap"):
-                payload = st.session_state["pathway_heatmap_params"]
-                if not all(payload.values()):
-                    st.error("Please fill in all the parameters in the 'Configure' tab.")
-                else:
-                    with st.spinner("Generating Pathway Heatmap via FastAPI..."):
-                        try:
-                            response = requests.post(FASTAPI_PATHWAY_HEATMAP, json=payload, stream=True)
-                            if response.status_code == 200:
-                                analysis_dir = (
-                                    "Reactome"
-                                    if payload["database"] == "Reactome"
-                                    else payload["ontology"]
-                                )
-                                # Assuming the backend returns a zip file with the heatmap
-                                heatmap_dir = Path(st.session_state.workspace_analysis) / "csv-files" / "output" / payload["method"] / "deg" / payload["combo_name"] / analysis_dir / "heatmap"
-                                if heatmap_dir.exists():
-                                    shutil.rmtree(heatmap_dir)
-                                heatmap_dir.mkdir(parents=True, exist_ok=True)
-                            
-                                download_path = heatmap_dir / "heatmap.zip"
-                                download_path.write_bytes(response.content)
-                                shutil.unpack_archive(str(download_path), extract_dir=str(heatmap_dir))
-                                if download_path.exists():
-                                    download_path.unlink()
-                            
-                                st.success("📦 Pathway Heatmap generated successfully!")
-                            else:
-                                st.error(f"❌ Server error: {response.text}")
-                        except requests.exceptions.RequestException as e:
-                            st.error(f"Connection failed: {e}")
+        saved_heatmap_params = st.session_state.get("pathway_heatmap_params")
+        is_stale = saved_heatmap_params != heatmap_payload
+        if saved_heatmap_params is None:
+            st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+        elif is_stale:
+            st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+        if st.button("🚀 Generate Heatmap", disabled=is_stale):
+            payload = saved_heatmap_params
+            if not all(payload.values()):
+                st.error("Please fill in all the parameters in the 'Configure' tab.")
+            else:
+                with st.spinner("Generating Pathway Heatmap via FastAPI..."):
+                    try:
+                        response = requests.post(FASTAPI_PATHWAY_HEATMAP, json=payload, stream=True)
+                        if response.status_code == 200:
+                            analysis_dir = (
+                                "Reactome"
+                                if payload["database"] == "Reactome"
+                                else payload["ontology"]
+                            )
+                            # Assuming the backend returns a zip file with the heatmap
+                            heatmap_dir = Path(st.session_state.workspace_analysis) / "csv-files" / "output" / payload["method"] / "deg" / payload["combo_name"] / analysis_dir / "heatmap"
+                            if heatmap_dir.exists():
+                                shutil.rmtree(heatmap_dir)
+                            heatmap_dir.mkdir(parents=True, exist_ok=True)
+
+                            download_path = heatmap_dir / "heatmap.zip"
+                            download_path.write_bytes(response.content)
+                            shutil.unpack_archive(str(download_path), extract_dir=str(heatmap_dir))
+                            if download_path.exists():
+                                download_path.unlink()
+
+                            st.success("📦 Pathway Heatmap generated successfully!")
+                        else:
+                            st.error(f"❌ Server error: {response.text}")
+                    except requests.exceptions.RequestException as e:
+                        st.error(f"Connection failed: {e}")
 
     with result_tab:
         heatmap_dir = st.session_state.get("pathway_heatmap_output_dir")

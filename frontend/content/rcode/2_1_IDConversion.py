@@ -37,6 +37,8 @@ def render_id_conversion(params):
     # Create tabs for Configure, Run, Result, Download
     tab1, tab2, tab3, tab4 = st.tabs(["Configure", "Run", "Result", "Download"])
 
+    id_conversion_payload = None
+
     with tab1:
         st.markdown("### Configure ID Conversion Parameters")
         st.info("하나의 ID가 여러개의 ID로 conversion이 될 수 있습니다. 이 경우 첫 번째 ID로만 변환이 됩니다.")
@@ -110,14 +112,15 @@ def render_id_conversion(params):
                         help="Select one or more ID types to convert to"
                     )
                
+                    id_conversion_payload = {
+                        "csv_path": str(selected_csv_path),
+                        "from_type": from_type,
+                        "to_types": to_types,
+                        "selected_species": user_species_pkg
+                    }
                     # 저장 버튼
                     if st.button("💾 Save Configuration", key="save_config"):
-                        st.session_state.id_conversion_config = {
-                            "csv_path": str(selected_csv_path),
-                            "from_type": from_type,
-                            "to_types": to_types,
-                            "selected_species": user_species_pkg
-                        }
+                        st.session_state.id_conversion_config = id_conversion_payload
                         st.success("✅ Configuration saved successfully!")
                 except Exception as e:
                     st.error(f"Error reading CSV: {str(e)}")
@@ -140,8 +143,12 @@ def render_id_conversion(params):
         else:
             st.session_state["id_conversion_result"] = None
 
+        is_stale = config != id_conversion_payload
+
         if not config:
-            st.warning("⚠️ Please configure the ID conversion parameters in the 'Configure' tab first.")
+            st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+        elif is_stale:
+            st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
         else:
             st.info(f"""
             **Configuration:**
@@ -150,7 +157,7 @@ def render_id_conversion(params):
             - Species: {config['selected_species']}
             - Output ID Types: {', '.join(config['to_types'])}
             """)
-        
+
             run_blocked_reason = None
             try:
                 current_df = pd.read_csv(config["csv_path"])

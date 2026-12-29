@@ -117,6 +117,7 @@ def render_heatmap():
             st.session_state.height_heatmap = height_heatmap
             st.session_state.top_n_genes = top_n_genes
             st.session_state.clustering_method = clustering_method
+            # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
             if st.button("💾 Save Configuration", key="save_heatmap_configuration", use_container_width=True):
                 st.session_state["heatmap_params"] = heatmap_payload
                 st.success("Configuration saved.")
@@ -136,13 +137,17 @@ def render_heatmap():
                 # session_state에 저장
                 st.session_state.output_svg_heatmap = output_svg_heatmap
 
-                if st.button("🚀 Run Heatmap"):
+                saved_heatmap_params = st.session_state.get("heatmap_params")
+                is_stale = saved_heatmap_params != heatmap_payload
+                if saved_heatmap_params is None:
+                    st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+                elif is_stale:
+                    st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+                if st.button("🚀 Run Heatmap", disabled=is_stale):
                     with st.spinner("Running R Heatmap analysis..."):
                         try:
-                            payload = st.session_state.get("heatmap_params", {}).copy()
-                            payload["workspace"] = str(st.session_state.workspace_analysis)
-                            payload["method"] = selected_method
-                        
+                            payload = saved_heatmap_params
+
                             response = requests.post(FASTAPI_HEATMAP, json=payload, timeout=300)
 
                             if response.status_code == 200:
@@ -266,6 +271,7 @@ def render_heatmap():
                 "color_high": sample_color_high,
                 "fontsize": int(sample_fontsize),
             }
+            # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
             if st.button("💾 Save Configuration", key="save_sample_correlation_configuration", use_container_width=True):
                 st.session_state["sample_correlation_params"] = sample_correlation_payload
                 st.success("Configuration saved.")
@@ -280,30 +286,34 @@ def render_heatmap():
             if current_sample_output:
                 st.session_state["sample_correlation_output"] = current_sample_output
 
-            sample_params = st.session_state.get("sample_correlation_params", {})
-            selected_sample_method = sample_params.get("method")
-            if not selected_sample_method:
+            if not sample_method:
                 st.info("Select an analysis method in Configure.")
             else:
                 output_dir = (
                     Path(st.session_state.workspace_analysis)
                     / "csv-files"
                     / "output"
-                    / selected_sample_method
+                    / sample_method
                     / "sample_correlation"
                 )
                 output_file = output_dir / (
-                    f"sample_correlation_{selected_sample_method}_"
-                    f"{sample_params['correlation_method']}.svg"
+                    f"sample_correlation_{sample_method}_"
+                    f"{correlation_method}.svg"
                 )
                 st.session_state["sample_correlation_output"] = output_file
 
-                if st.button("🚀 Run Sample Correlation Heatmap"):
+                saved_sample_correlation_params = st.session_state.get("sample_correlation_params")
+                is_stale = saved_sample_correlation_params != sample_correlation_payload
+                if saved_sample_correlation_params is None:
+                    st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+                elif is_stale:
+                    st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+                if st.button("🚀 Run Sample Correlation Heatmap", disabled=is_stale):
                     with st.spinner("Calculating sample correlations..."):
                         try:
                             response = requests.post(
                                 FASTAPI_SAMPLE_CORRELATION,
-                                json=sample_params,
+                                json=saved_sample_correlation_params,
                                 timeout=300,
                             )
                             if response.status_code == 200:

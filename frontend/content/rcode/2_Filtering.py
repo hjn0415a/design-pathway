@@ -31,6 +31,8 @@ def render_filtering(params):
         ["Configure", "Run", "Result", "Download"]
     )
 
+    filter_payload = None
+
     with configure_tab:
         st.markdown("### Configure Expression Filter")
 
@@ -82,13 +84,14 @@ def render_filtering(params):
                             help="최소 발현값 조건을 만족해야 하는 샘플 수입니다.",
                         )
 
+                        filter_payload = {
+                            "file_path": str(selected_csv_path),
+                            "file_name": selected_csv_name,
+                            "min_expression": float(min_expression),
+                            "min_samples": int(min_samples),
+                        }
                         if st.button("💾 Save Configuration", use_container_width=True):
-                            st.session_state["expression_filter_config"] = {
-                                "file_path": str(selected_csv_path),
-                                "file_name": selected_csv_name,
-                                "min_expression": float(min_expression),
-                                "min_samples": int(min_samples),
-                            }
+                            st.session_state["expression_filter_config"] = filter_payload
                             st.success("설정이 저장되었습니다. Run 탭에서 필터링을 실행해주세요.")
                 except Exception as exc:
                     st.error(f"CSV 파일을 읽는 중 오류가 발생했습니다: {exc}")
@@ -110,8 +113,12 @@ def render_filtering(params):
 
         st.session_state["expression_filter_output"] = current_output_path
 
+        is_stale = config != filter_payload
+
         if not config:
             st.info("Configure 탭에서 필터 조건을 먼저 저장해주세요.")
+        elif is_stale:
+            st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
         else:
             st.info(
                 f"File: {config['file_name']}  \n"

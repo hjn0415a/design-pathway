@@ -88,10 +88,10 @@ def render_cnetplot(params):
                     combo_options,
                     key=f"cnet_source_{selected_method}",
                 )
+                # 저장된 값은 위젯 기본값을 채우는 용도로만 사용합니다.
+                # (st.session_state에 그대로 덮어쓰면, 다른 combo를 보던 중 저장된
+                # 값이 매 rerun마다 현재 세션의 입력값을 되돌려버리는 문제가 생깁니다.)
                 saved_parameters = load_parameters(deg_dir / combo / "cnetplot" / "parameters.json")
-                if saved_parameters:
-                    saved_parameters["workspace"] = str(workspace)
-                    st.session_state["cnet_params"] = saved_parameters
 
                 database_options = ["GO", "Reactome"]
                 database = st.selectbox(
@@ -185,42 +185,43 @@ def render_cnetplot(params):
                         "size_item": size_item,
                     })
 
-                # 최종 세션 상태에 저장
+                # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
                 if st.button("💾 Save Configuration", key="save_cnet_configuration", use_container_width=True):
                     st.session_state["cnet_params"] = cnet_payload
                     st.success("Configuration saved.")
 
         # ----------------- Run -----------------
         with run_tab:
-            if "cnet_params" in st.session_state:
-                payload = st.session_state["cnet_params"]
-                run_database = payload["database"]
-                if st.button(f"🚀 Run {run_database} Cnet Plot"):
+            saved_cnet_params = st.session_state.get("cnet_params")
+            run_database = cnet_payload["database"]
+            is_stale = saved_cnet_params != cnet_payload
+            if saved_cnet_params is None:
+                st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+            elif is_stale:
+                st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+            if st.button(f"🚀 Run {run_database} Cnet Plot", disabled=is_stale):
 
-                    with st.spinner("Running Cnet Plot via FastAPI..."):
-                        try:
-                            response = requests.post(FASTAPI_CNET, json=payload, timeout=300)
+                with st.spinner("Running Cnet Plot via FastAPI..."):
+                    try:
+                        response = requests.post(FASTAPI_CNET, json=saved_cnet_params, timeout=300)
 
-                            if response.status_code == 200:
-                                output_dir = workspace / "csv-files" / "output" / selected_method / "deg" / combo / "cnetplot"
-                                if output_dir.exists():
-                                    shutil.rmtree(output_dir)
-                                extract_result_archive(response, output_dir)
+                        if response.status_code == 200:
+                            output_dir = workspace / "csv-files" / "output" / selected_method / "deg" / combo / "cnetplot"
+                            if output_dir.exists():
+                                shutil.rmtree(output_dir)
+                            extract_result_archive(response, output_dir)
 
-                                st.success("📦 Cnet Plot results downloaded and unzipped successfully!")
+                            st.success("📦 Cnet Plot results downloaded and unzipped successfully!")
 
-                            else:
-                                st.error(f"❌ Server error: {response.text}")
-                        except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as e:
-                            st.error(f"Connection failed: {e}")
-            else:
-                st.info("Please complete DEG filtering first before running Cnet Plot.")
+                        else:
+                            st.error(f"❌ Server error: {response.text}")
+                    except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as e:
+                        st.error(f"Connection failed: {e}")
 
         # ----------------- Result -----------------
         with result_tab:
-        
-            result_config = st.session_state.get("cnet_params", {})
-            result_database = result_config.get("database", "GO")
+
+            result_database = database
             output_dir = workspace / "csv-files" / "output" / selected_method / "deg"/ combo / "cnetplot"
             for label, prefix_suffix in get_analysis_targets(result_database):
                 st.markdown(f"### {combo} - {label}")
@@ -244,9 +245,7 @@ def render_cnetplot(params):
                     / "cnetplot"
                 )
 
-                download_database = st.session_state.get(
-                    "cnet_params", {}
-                ).get("database", "GO")
+                download_database = database
                 database_marker = (
                     "_Reactome_" if download_database == "Reactome" else "_GO_"
                 )

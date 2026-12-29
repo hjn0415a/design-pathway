@@ -30,7 +30,7 @@ def render_ridgeplot(params):
 
     # ----------------- Workspace 체크 -----------------
     if "workspace" not in st.session_state:
-        st.error("❌ Workspace not found. Please configure workspace before running Ridgeplot.")
+        st.error("❌ Workspace를 찾을 수 없습니다. Ridgeplot을 실행하기 전에 workspace를 먼저 설정해주세요.")
         st.stop()
     # ----------------- Main Tabs -----------------
     main_tabs = st.tabs(["📊 Ridgeplot (GSEA)"])
@@ -54,10 +54,10 @@ def render_ridgeplot(params):
             workspace = Path(st.session_state.workspace_analysis)
             gseaplot_dir = workspace / "csv-files" / "output" / selected_method / "gsego"
             ridge_dir = gseaplot_dir / "ridgeplot"
+            # 저장된 값은 위젯 기본값을 채우는 용도로만 사용합니다.
+            # (st.session_state에 그대로 덮어쓰면, 다음 rerun마다 현재 세션의
+            # 입력값을 저장된 파일 내용으로 되돌려버리는 문제가 생깁니다.)
             saved_parameters = load_parameters(ridge_dir / "parameters.json")
-            if saved_parameters:
-                saved_parameters["workspace"] = str(workspace)
-                st.session_state["ridgeplot_params"] = saved_parameters
 
             width = st.number_input("Plot width", value=float(saved_parameters.get("width", 10.0)), step=0.5, key=f"ridge_width_{selected_method}", help="생성될 그래프의 너비를 설정합니다.")
             height = st.number_input("Plot height", value=float(saved_parameters.get("height", 8.0)), step=0.5, key=f"ridge_height_{selected_method}", help="생성될 그래프의 높이를 설정합니다.")
@@ -116,15 +116,21 @@ def render_ridgeplot(params):
                     "fill_by": fill_by
                 })
 
-            # 단 하나의 묶음 인자로 세션 상태 저장 데이터 갱신
+            # Save Configuration을 눌러야 세션에 실행용 설정이 저장됩니다.
             if st.button("💾 Save Configuration", key="save_ridgeplot_configuration", use_container_width=True):
                 st.session_state["ridgeplot_params"] = ridgeplot_payload
                 st.success("Configuration saved.")
 
         # ----------------- RUN -----------------
         with run_tab:
-            if st.button("Run Ridgeplot GSEA"):
-                params = st.session_state.get("ridgeplot_params", {})
+            saved_ridgeplot_params = st.session_state.get("ridgeplot_params")
+            is_stale = saved_ridgeplot_params != ridgeplot_payload
+            if saved_ridgeplot_params is None:
+                st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+            elif is_stale:
+                st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+            if st.button("Run Ridgeplot GSEA", disabled=is_stale):
+                params = saved_ridgeplot_params
                 with st.spinner("Running R script via FastAPI..."):
                     try:
                         response = requests.post(FASTAPI_RIDGEPLOT, json=params, timeout=600)

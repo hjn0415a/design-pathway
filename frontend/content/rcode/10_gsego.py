@@ -122,28 +122,30 @@ def render_gsego(params):
 
         # ----------------- Run -----------------
         with run_tab:
-            if "gsego_params" in st.session_state:
-                if st.button("🚀 Run GSEA GO Analysis"):
-                    payload = st.session_state["gsego_params"].copy()
-                    payload["method"] = selected_method
+            saved_gsego_params = st.session_state.get("gsego_params")
+            is_stale = saved_gsego_params != gsego_payload
+            if saved_gsego_params is None:
+                st.warning("아직 설정을 저장하지 않았습니다. Run 전에 'Save Configuration'을 눌러주세요.")
+            elif is_stale:
+                st.warning("Configure 탭에서 설정이 저장된 값과 달라졌습니다. Run 전에 'Save Configuration'을 다시 눌러주세요.")
+            if st.button("🚀 Run GSEA GO Analysis", disabled=is_stale):
+                payload = saved_gsego_params
 
-                    with st.spinner("Running GSEA GO Analysis via FastAPI..."):
-                        try:
-                            response = requests.post(FASTAPI_GSEGO, json=payload, stream=False)
+                with st.spinner("Running GSEA GO Analysis via FastAPI..."):
+                    try:
+                        response = requests.post(FASTAPI_GSEGO, json=payload, stream=False)
 
-                            if response.status_code == 200:
-                                if output_dir.exists():
-                                    shutil.rmtree(output_dir)
-                                extract_result_archive(response, output_dir)
+                        if response.status_code == 200:
+                            if output_dir.exists():
+                                shutil.rmtree(output_dir)
+                            extract_result_archive(response, output_dir)
 
-                                st.success("📦 GSEA GO results downloaded and unzipped successfully!")
+                            st.success("📦 GSEA GO results downloaded and unzipped successfully!")
 
-                            else:
-                                st.error(f"❌ Server error: {response.text}")
-                        except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as e:
-                            st.error(f"Connection failed: {e}")
-            else:
-                st.info("Please complete DEG filtering first before running GSEA GO Analysis.")
+                        else:
+                            st.error(f"❌ Server error: {response.text}")
+                    except (requests.exceptions.RequestException, ValueError, shutil.ReadError) as e:
+                        st.error(f"Connection failed: {e}")
 
         # # ----------------- Result -----------------
         with result_tab:
