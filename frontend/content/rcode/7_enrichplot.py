@@ -1,17 +1,88 @@
+import math
 import os
+import io
 import streamlit as st
 import pandas as pd
 import requests
 import shutil
 import tempfile
 from pathlib import Path
+from textwrap import fill
+
+from matplotlib.figure import Figure
+import plotly.graph_objects as go
 
 from src.common.analysis_parameters import load_parameters
+
+
+def enrichment_barplot(
+    result_df: pd.DataFrame, top_n: int, bar_color: str = "#355C7D"
+) -> tuple[go.Figure | None, int]:
+    """Plot the most significant terms in an enrichment result table."""
+    if not {"Description", "p.adjust"}.issubset(result_df.columns):
+        return None, 0
+
+    terms = result_df[["Description", "p.adjust"]].copy()
+    terms["p.adjust"] = pd.to_numeric(terms["p.adjust"], errors="coerce")
+    terms = terms.dropna(subset=["Description", "p.adjust"])
+    terms = terms[terms["Description"].astype(str).str.strip().ne("")]
+    if terms.empty:
+        return None, 0
+
+    available_count = len(terms)
+    terms = terms.nsmallest(top_n, "p.adjust")
+    scores = terms["p.adjust"].clip(lower=1e-300).map(lambda value: -math.log10(value))
+    labels = terms["Description"].astype(str).tolist()
+    figure = go.Figure(go.Bar(
+        x=scores, y=list(range(len(terms))), orientation="h",
+        marker_color=bar_color, hovertemplate="%{customdata}<br>−log10(adjusted p-value): %{x:.2f}<extra></extra>",
+        customdata=labels,
+    ))
+    figure.update_layout(
+        template="plotly_white",
+        paper_bgcolor="white",
+        plot_bgcolor="white",
+        font=dict(family="Arial", size=13, color="#202020"),
+        showlegend=False,
+        xaxis_title="−log10(adjusted p-value)",
+        xaxis=dict(showgrid=True, gridcolor="#E6E9ED", zeroline=False),
+        yaxis=dict(
+            tickvals=list(range(len(terms))),
+            ticktext=[fill(label, 42) for label in labels],
+            autorange="reversed",
+            showgrid=False,
+            title=None,
+        ),
+        height=max(400, 50 * len(terms) + 100),
+        margin=dict(l=300, r=30, t=35, b=65),
+    )
+    return figure, available_count
+
+
+def enrichment_barplot_svg(figure: go.Figure) -> bytes:
+    """Export the displayed bars as a white-background vector figure."""
+    scores = list(figure.data[0].x)
+    labels = [fill(label, 42) for label in figure.data[0].customdata]
+    plot = Figure(figsize=(10, max(4, 0.45 * len(scores) + 1.5)), facecolor="white")
+    axes = plot.subplots()
+    axes.set_facecolor("white")
+    axes.barh(range(len(scores)), scores, color=figure.data[0].marker.color, height=0.7)
+    axes.set_yticks(range(len(scores)), labels=labels)
+    axes.invert_yaxis()
+    axes.set_xlabel("−log10(adjusted p-value)")
+    axes.grid(axis="x", color="#E6E9ED", linewidth=0.7)
+    axes.set_axisbelow(True)
+    axes.spines[["top", "right", "left"]].set_visible(False)
+    axes.tick_params(axis="y", length=0)
+    plot.subplots_adjust(left=0.36, right=0.97, top=0.96, bottom=0.13)
+    output = io.BytesIO()
+    plot.savefig(output, format="svg", facecolor="white")
+    return output.getvalue()
 
 # 기본 설정
 
 def render_enrichplot(params):
-    st.title("🧬 Functional Enrichment Analysis")
+    st.title("🧬 ORA (Overrepresentation Analysis)")
 
     FASTAPI_ENRICH = os.getenv("FASTAPI_ENRICH", "http://design-pathway-backend:8000/api/enrichplot")
 
@@ -46,7 +117,7 @@ def render_enrichplot(params):
 
 
     # ----------------- 메인 탭 -----------------
-    main_tabs = st.tabs(["🧬 Enrichment Analysis"])
+    main_tabs = st.tabs(["🧬 ORA"])
     enrich_tab = main_tabs[0]
 
     with enrich_tab:
@@ -76,7 +147,7 @@ def render_enrichplot(params):
                 st.warning("분석 방법을 찾을 수 없습니다. DESeq2 분석을 먼저 실행해주세요.")
                 st.stop()
 
-            st.markdown("#### Enrichment Analysis Parameters")
+            st.markdown("#### Overrepresentation Analysis Parameters")
             database_options = ["GO", "Reactome"]
             database = st.selectbox(
                 "Database",
@@ -137,6 +208,7 @@ def render_enrichplot(params):
                         st.error(f"Connection failed: {e}")
 
         # ----------------- Result -----------------
+        chart_downloads = {}
         with result_tab:
             result_method = selected_method
             result_database = database
@@ -173,6 +245,33 @@ def render_enrichplot(params):
                                         use_container_width=True,
                                         height=350,
                                     )
+                                    figure, available_count = enrichment_barplot(result_df, 10)
+                                    if figure is not None:
+                                        top_n = st.slider(
+                                            "표시할 상위 경로 수",
+                                            min_value=1,
+                                            max_value=min(20, available_count),
+                                            value=min(10, available_count),
+                                            key=f"enrich_top_n_{result_method}_{combo}_{directory}",
+                                        )
+                                        bar_color = st.color_picker(
+                                            "막대 색상",
+                                            value="#355C7D",
+                                            key=f"enrich_bar_color_{result_method}_{combo}_{directory}",
+                                        )
+                                        if top_n != min(10, available_count) or bar_color != "#355C7D":
+                                            figure, _ = enrichment_barplot(result_df, top_n, bar_color)
+                                        st.plotly_chart(figure, use_container_width=True)
+                                        svg_name = f"{file_prefix}_top{top_n}_barplot.svg"
+                                        chart_svg = enrichment_barplot_svg(figure)
+                                        chart_downloads[Path(combo) / directory / svg_name] = chart_svg
+                                        st.download_button(
+                                            "⬇️ Download Bar Plot (SVG)",
+                                            data=chart_svg,
+                                            file_name=svg_name,
+                                            mime="image/svg+xml",
+                                            key=f"enrich_barplot_svg_{result_method}_{combo}_{directory}",
+                                        )
                                 except Exception as e:
                                     st.error(f"Failed to read table for {combo}: {e}")
                             else:
@@ -205,6 +304,10 @@ def render_enrichplot(params):
                                 copied_combo_count += 1
 
                         if copied_combo_count > 0:
+                            for relative_path, chart_svg in chart_downloads.items():
+                                chart_file = files_dir / relative_path
+                                chart_file.parent.mkdir(parents=True, exist_ok=True)
+                                chart_file.write_bytes(chart_svg)
                             zip_path = shutil.make_archive(
                                 str(tmpdir / f"{download_database}_Enrichment_Results"),
                                 "zip",

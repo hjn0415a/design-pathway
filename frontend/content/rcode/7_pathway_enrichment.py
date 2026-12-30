@@ -8,7 +8,7 @@ from src.common.common import page_setup
 
 # 기본 설정
 params = page_setup()
-st.title("Pathway enrichment")
+st.title("ORA (Overrepresentation Analysis)")
 
 RCODE_DIR = Path(__file__).resolve().parent
 

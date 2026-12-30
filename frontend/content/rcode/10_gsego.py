@@ -11,7 +11,7 @@ from src.common.analysis_parameters import load_parameters
 # ----------------- 기본 설정 -----------------
 
 def render_gsego(params):
-    st.title("🧬 GSEA GO Analysis")
+    st.title("🧬 GSEA (Gene Set Enrichment Analysis)")
 
     FASTAPI_GSEGO = os.getenv("FASTAPI_GSEGO", "http://design-pathway-backend:8000/api/gsego")
 
@@ -30,7 +30,7 @@ def render_gsego(params):
     PPATENS_ORGDB = "Ppatens"
 
     # ----------------- 메인 탭 -----------------
-    main_tabs = st.tabs(["🧬 GSEA GO Analysis"])
+    main_tabs = st.tabs(["🧬 GSEA"])
     gsea_tab = main_tabs[0]
 
     with gsea_tab:

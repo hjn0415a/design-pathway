@@ -178,10 +178,10 @@ if __name__ == '__main__':
             st.Page(Path("content", "rcode", "microRNA", "5_pca.py"), title="Principal Component Analysis", icon="📉"),
         ],
         "Pathway enrichment": [
-            st.Page(Path("content", "rcode", "7_pathway_enrichment.py"), title="Pathway enrichment", icon="🧬"),
+            st.Page(Path("content", "rcode", "7_pathway_enrichment.py"), title="ORA (Overrepresentation Analysis)", icon="🧬"),
         ],
         "GSEA GO": [
-            st.Page(Path("content", "rcode", "10_gsea_go_group.py"), title="GSEA GO", icon="📊"),
+            st.Page(Path("content", "rcode", "10_gsea_go_group.py"), title="GSEA (Gene Set Enrichment Analysis)", icon="📊"),
         ],
         "Advanced": [
             st.Page(Path("content", "rcode", "13_transcription_factor.py"), title="Advanced", icon="🧬"),

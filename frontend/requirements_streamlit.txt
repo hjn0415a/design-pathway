@@ -27,6 +27,7 @@ streamlit-aggrid
 seaborn
 pyreadr
 plotly
+matplotlib
 numpy
 
 scipy

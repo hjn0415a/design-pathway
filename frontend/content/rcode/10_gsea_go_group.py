@@ -8,7 +8,7 @@ from src.common.common import page_setup
 
 # 기본 설정
 params = page_setup()
-st.title("GSEA GO")
+st.title("GSEA (Gene Set Enrichment Analysis)")
 
 RCODE_DIR = Path(__file__).resolve().parent
 
@@ -21,7 +21,7 @@ def _load_render(filename: str, func_name: str, module_name: str):
 
 
 ANALYSES = {
-    "📊 Gene Set Enrichment Analysis (GSEA)": lambda: _load_render("10_gsego.py", "render_gsego", "gsea_go_gsego")(params),
+    "📊 GSEA": lambda: _load_render("10_gsego.py", "render_gsego", "gsea_go_gsego")(params),
     "📈 GSEA plot": lambda: _load_render("11_gseaplot.py", "render_gseaplot", "gsea_go_gseaplot")(params),
     "🕸️ Ridgeplot": lambda: _load_render("12_ridgeplot.py", "render_ridgeplot", "gsea_go_ridgeplot")(params),
 }
